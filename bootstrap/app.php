@@ -18,16 +18,31 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->report(function (\Throwable $e): void {
+        $exceptions->report(function (\Throwable $e) {
             if (app()->environment('production')) {
-                @file_put_contents('php://stderr', sprintf(
-                    "[SENTRY-ERR] %s: %s in %s:%d\n",
+                $msg = str_replace(["\r", "\n"], ' ', $e->getMessage());
+                error_log(sprintf(
+                    '[SENTRY-ERR] %s: %s @ %s:%d',
                     $e::class,
-                    $e->getMessage(),
+                    mb_substr($msg, 0, 500),
                     $e->getFile(),
                     $e->getLine()
                 ));
+                $trace = array_slice($e->getTrace(), 0, 5);
+                foreach ($trace as $i => $frame) {
+                    error_log(sprintf(
+                        '[SENTRY-TRACE #%d] %s:%s (%s)',
+                        $i,
+                        $frame['file'] ?? '-',
+                        $frame['line'] ?? '-',
+                        $frame['function'] ?? '-'
+                    ));
+                }
+
+                return false;
             }
+
+            return true;
         });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

@@ -25,8 +25,8 @@ $_ENV['APP_PACKAGES_CACHE'] = $_ENV['APP_PACKAGES_CACHE'] ?? '/tmp/bootstrap/cac
 $_ENV['APP_CONFIG_CACHE'] = $_ENV['APP_CONFIG_CACHE'] ?? '/tmp/bootstrap/cache/config.php';
 $_ENV['APP_ROUTES_CACHE'] = $_ENV['APP_ROUTES_CACHE'] ?? '/tmp/bootstrap/cache/routes.php';
 $_ENV['APP_EVENTS_CACHE'] = $_ENV['APP_EVENTS_CACHE'] ?? '/tmp/bootstrap/cache/events.php';
-$_ENV['LOG_CHANNEL'] = $_ENV['LOG_CHANNEL'] ?? 'stderr';
-$_SERVER['LOG_CHANNEL'] = $_SERVER['LOG_CHANNEL'] ?? 'stderr';
+$_ENV['LOG_CHANNEL'] = $_ENV['LOG_CHANNEL'] ?? 'errorlog';
+$_SERVER['LOG_CHANNEL'] = $_SERVER['LOG_CHANNEL'] ?? 'errorlog';
 
 require __DIR__.'/../vendor/autoload.php';
 
