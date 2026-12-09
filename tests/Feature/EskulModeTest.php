@@ -294,4 +294,125 @@ class EskulModeTest extends TestCase
         $downloadRes->assertStatus(200);
         $this->assertStringContainsString('attachment;', (string) $downloadRes->headers->get('Content-Disposition'));
     }
+
+    public function test_unified_sso_login_from_portal_belajar_auto_authenticates_majastic_sentry_and_persists_cache_cookie(): void
+    {
+        $this->seed(SentrySeeder::class);
+
+        // Portal Belajar login page uses its own design & leaks no passwords
+        $belajarLogin = $this->get('/belajar/login');
+        $belajarLogin->assertStatus(200);
+        $belajarLogin->assertSee('Masuk ke Portal Belajar RPL');
+        $belajarLogin->assertDontSee('Adrigodri123');
+
+        // Login via Portal Belajar
+        $loginRes = $this->post('/belajar/login', [
+            'email' => 'damos@majastic.internal',
+            'password' => 'Adrigodri123',
+            'remember' => '1',
+        ]);
+        $loginRes->assertRedirect(route('belajar.index'));
+        $loginRes->assertCookie(\App\Services\SentryWorkspaceService::REMEMBER_COOKIE_NAME);
+
+        // Portal Belajar page shows active SSO status
+        $this->get('/belajar')
+            ->assertStatus(200)
+            ->assertSee('damos@majastic.internal')
+            ->assertSee('Buka Majastic Sentry');
+
+        // Endpoint SSO status confirms authenticated
+        $this->getJson('/auth/sso-status')
+            ->assertStatus(200)
+            ->assertJson([
+                'authenticated' => true,
+                'email' => 'damos@majastic.internal',
+            ]);
+
+        // Directly entering Majastic Sentry works with zero re-login
+        $this->get('/eskul')
+            ->assertStatus(200)
+            ->assertSee('Papan Tugas');
+
+        // Visiting /eskul/login while authenticated auto-redirects into /eskul
+        $this->get('/eskul/login')
+            ->assertRedirect(route('eskul.index'));
+
+        // Simulate cleared PHP session while persistent remember cache cookie remains
+        $rememberCookie = $loginRes->getCookie(\App\Services\SentryWorkspaceService::REMEMBER_COOKIE_NAME, true);
+        $this->assertNotNull($rememberCookie);
+        $this->flushSession();
+
+        // Visiting Portal Belajar login with ONLY the persistent cache cookie restores session & auto-skips login form
+        $this->withCookie(\App\Services\SentryWorkspaceService::REMEMBER_COOKIE_NAME, $rememberCookie->getValue())
+            ->get('/belajar/login')
+            ->assertRedirect(route('belajar.index'));
+
+        // After session restoration from cookie, Majastic Sentry is directly accessible again
+        $this->get('/eskul')
+            ->assertStatus(200)
+            ->assertSee('Papan Tugas');
+
+        // Unified logout revokes remember_token & invalidates both Portal Belajar and Majastic Sentry
+        $this->post('/belajar/logout')
+            ->assertRedirect(route('belajar.login'))
+            ->assertSessionHas('sso_clear_cache', true);
+
+        $this->get('/belajar')->assertRedirect(route('belajar.login'));
+
+        $user = SentryUser::where('email', 'damos@majastic.internal')->firstOrFail();
+        $this->assertNull($user->remember_token);
+
+        $this->getJson('/auth/sso-status')
+            ->assertStatus(200)
+            ->assertJson(['authenticated' => false]);
+
+        $this->get('/eskul')->assertRedirect(route('eskul.login'));
+
+        // Reverse flow: logging in via Majastic Sentry immediately authenticates Portal Belajar too
+        $this->post('/eskul/login', [
+            'email' => 'damos@majastic.internal',
+            'password' => 'Adrigodri123',
+            'remember' => '1',
+        ])->assertRedirect(route('eskul.index'));
+
+        $this->get('/belajar')
+            ->assertStatus(200)
+            ->assertSee('damos@majastic.internal')
+            ->assertSee('Buka Majastic Sentry');
+
+        $this->get('/belajar/login')
+            ->assertRedirect(route('belajar.index'));
+    }
+
+    public function test_smk_tag_account_has_full_internal_mentor_authority(): void
+    {
+        $this->seed(SentrySeeder::class);
+
+        $guru = SentryUser::create([
+            'email' => 'guru@majastic.smk',
+            'name' => null,
+            'password' => 'smk123',
+            'avatar' => '🛡️',
+            'is_active' => true,
+        ]);
+
+        $this->assertTrue($guru->isInternal());
+        $this->assertFalse($guru->isTefa());
+        $this->assertSame('Guru (.smk)', $guru->tierLabel());
+
+        // Login tanpa membership projek pun tetap bisa mengakses seluruh proyek & Portal Belajar (.internal parity)
+        $this->post('/belajar/login', [
+            'email' => 'guru@majastic.smk',
+            'password' => 'smk123',
+        ])->assertRedirect(route('belajar.index'));
+
+        $this->get('/belajar')
+            ->assertStatus(200)
+            ->assertSee('Guru (.smk)');
+
+        $this->get('/eskul/projects')
+            ->assertStatus(200)
+            ->assertSee('Kelola Semua Projek')
+            ->assertSee('guru@majastic.smk');
+    }
 }

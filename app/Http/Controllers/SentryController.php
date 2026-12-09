@@ -91,21 +91,23 @@ class SentryController extends Controller
     // AUTENTIKASI BERSIH (.internal vs .tefa) & ONBOARDING
     // =========================================================
 
-    public function loginPage()
+    public function loginPage(Request $request)
     {
         $this->workspace->ensureBootstrapped();
 
-        if ($this->workspace->currentUser()) {
-            return redirect()->route('eskul.index');
+        if ($user = $this->workspace->currentUser()) {
+            $redirectTo = $this->workspace->safeRedirectPath($request->query('redirect'));
+            return redirect()->intended($redirectTo ?? route('eskul.index'))
+                ->with('sentry_success', 'Sesi aktif terdeteksi sebagai ' . $user->displayName() . ' — masuk otomatis tanpa login ulang.');
         }
 
-        return view('sentry.login');
+        return view('sentry.login', [
+            'redirectTarget' => $this->workspace->safeRedirectPath($request->query('redirect')),
+        ]);
     }
 
     public function loginProcess(Request $request)
     {
-        $this->workspace->ensureBootstrapped();
-
         if (! $request->filled('password') && $request->filled('pin')) {
             $request->merge(['password' => $request->input('pin')]);
         }
@@ -118,26 +120,28 @@ class SentryController extends Controller
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        $identifier = strtolower(trim($validated['email']));
-        $user = SentryUser::whereRaw('LOWER(email) = ?', [$identifier])->first();
+        $remember = $request->boolean('remember', true);
+        $result = $this->workspace->attemptUnifiedLogin(
+            $validated['email'],
+            $validated['password'],
+            $remember
+        );
 
-        if (! $user || ! $user->is_active || ! $user->verifyAndUpgradePassword(trim($validated['password']))) {
+        if (! $result['ok']) {
             return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Email atau password tidak sesuai, atau akun sedang nonaktif.']);
+                ->withInput($request->only('email', 'redirect'))
+                ->withErrors(['email' => $result['error']]);
         }
 
-        $context = $this->workspace->resolveContext($user);
-        if ($user->isTefa() && ! $context['project']) {
-            return back()
-                ->withInput($request->only('email'))
-                ->withErrors(['email' => 'Akun .tefa kamu belum ditautkan ke proyek mana pun. Konfirmasi langsung ke Mentor (.internal).']);
-        }
-
-        $this->workspace->setCurrentUser($user);
-
-        if ($user->isTefa() && $context['membership'] && $context['membership']->needsOnboarding()) {
+        $user = $result['user'];
+        if ($result['needs_onboarding']) {
             return redirect()->route('eskul.onboarding');
+        }
+
+        $redirectTo = $this->workspace->safeRedirectPath($request->input('redirect'));
+        if ($redirectTo) {
+            return redirect($redirectTo)
+                ->with('sentry_success', 'Selamat datang, ' . $user->displayName() . '.');
         }
 
         return redirect()->intended(route('eskul.index'))
@@ -149,7 +153,8 @@ class SentryController extends Controller
         $this->workspace->setCurrentUser(null);
 
         return redirect()->route('eskul.login')
-            ->with('sentry_success', 'Kamu sudah keluar dari sesi Majastic Sentry.');
+            ->with('sentry_success', 'Kamu sudah keluar dari sesi terpadu Majastic.')
+            ->with('sso_clear_cache', true);
     }
 
     public function onboardingPage(Request $request)
@@ -253,7 +258,7 @@ class SentryController extends Controller
             ->get();
 
         $internalUsers = SentryUser::where('is_active', true)
-            ->whereRaw("LOWER(email) LIKE '%.internal'")
+            ->internalAccounts()
             ->orderBy('id')
             ->get();
 
@@ -1573,7 +1578,7 @@ class SentryController extends Controller
             ->values();
 
         $internalUsers = SentryUser::where('is_active', true)
-            ->whereRaw("LOWER(email) LIKE '%.internal'")
+            ->internalAccounts()
             ->orderBy('id')
             ->get();
 
@@ -1681,7 +1686,7 @@ class SentryController extends Controller
                 'email' => $email,
                 'name' => null,
                 'password' => Hash::make($password),
-                'avatar' => str_ends_with($email, '.internal') ? '🛡️' : '👤',
+                'avatar' => SentryUser::isInternalEmail($email) ? '🛡️' : '👤',
                 'is_active' => true,
             ]);
         }

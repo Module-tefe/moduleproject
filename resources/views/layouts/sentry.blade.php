@@ -69,7 +69,7 @@
                                 </div>
                                 <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
                                     <span class="w-1.5 h-1.5 rounded-full {{ ($activeProj?->status ?? 'ACTIVE') === 'ACTIVE' ? 'bg-emerald-500' : 'bg-amber-500' }} shrink-0"></span>
-                                    <span>{{ $isInternal ? 'Authority: .internal (Full Access)' : 'Dev (.tefa)' . ($activeMem?->role ? ' • ' . $activeMem->role : '') }}</span>
+                                    <span>{{ $isInternal ? 'Authority: ' . $authUser->tierLabel() . ' (Full Access)' : 'Dev (.tefa)' . ($activeMem?->role ? ' • ' . $activeMem->role : '') }}</span>
                                 </div>
                             </div>
                         </button>
@@ -167,7 +167,7 @@
                                     <p class="text-[11px] font-mono text-slate-500 truncate">{{ $authUser->email }}</p>
                                     <div class="mt-1.5 flex flex-wrap gap-1">
                                         <span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded {{ $isInternal ? 'bg-slate-900 text-white' : 'bg-indigo-50 text-indigo-700 border border-indigo-200' }}">
-                                            {{ $isInternal ? '.internal (Full Authority)' : '.tefa (' . ($activeMem?->role ?? 'Belum pilih role') . ')' }}
+                                            {{ $isInternal ? $authUser->tierLabel() . ' — Full Authority' : '.tefa (' . ($activeMem?->role ?? 'Belum pilih role') . ')' }}
                                         </span>
                                         @if($activeMem?->division)
                                             <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
@@ -329,6 +329,14 @@
             }
         });
     </script>
+    @include('partials.sso_cache_sync', [
+        'ssoPayload' => $authUser ? [
+            'name' => $authUser->displayName(),
+            'email' => $authUser->email,
+            'tier_label' => $authUser->tierLabel(),
+            'project_name' => $activeProj?->name,
+        ] : null,
+    ])
     @stack('scripts')
 </body>
 </html>

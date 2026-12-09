@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->alias([
             'sentry.auth' => \App\Http\Middleware\SentryAuthenticate::class,
+            'belajar.auth' => \App\Http\Middleware\BelajarAuthenticate::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

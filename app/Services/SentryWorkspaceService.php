@@ -12,11 +12,16 @@ use App\Models\SentryTask;
 use App\Models\SentryUser;
 use Database\Seeders\SentrySeeder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Str;
 
 class SentryWorkspaceService
 {
     public const AUTH_SESSION_KEY = 'sentry_auth_user_id';
+    public const AUTH_SNAPSHOT_KEY = 'sentry_auth_snapshot';
     public const PROJECT_SESSION_KEY = 'sentry_active_project_id';
+    public const REMEMBER_COOKIE_NAME = 'majastic_sso_remember';
+    public const REMEMBER_COOKIE_MINUTES = 43200; // 30 hari
 
     public const DEFAULT_PROTECTED_FILES = [
         'bootstrap/app.php',
@@ -57,27 +62,192 @@ class SentryWorkspaceService
     public function currentUser(): ?SentryUser
     {
         $userId = session()->get(self::AUTH_SESSION_KEY);
-        if (! $userId) {
+        if ($userId) {
+            $user = SentryUser::where('id', $userId)->where('is_active', true)->first();
+            if ($user) {
+                if (! session()->has(self::AUTH_SNAPSHOT_KEY)) {
+                    $this->storeSessionSnapshot($user);
+                }
+
+                return $user;
+            }
+
+            session()->forget([self::AUTH_SESSION_KEY, self::PROJECT_SESSION_KEY, self::AUTH_SNAPSHOT_KEY]);
+        }
+
+        return $this->restoreUserFromRememberCookie();
+    }
+
+    /**
+     * Pulihkan sesi SSO terpadu secara otomatis dari cookie cache persistent (majastic_sso_remember)
+     * apabila session baru / browser sempat ditutup, tanpa perlu login ulang.
+     */
+    protected function restoreUserFromRememberCookie(): ?SentryUser
+    {
+        $rawCookie = request()->cookie(self::REMEMBER_COOKIE_NAME);
+        if (! is_string($rawCookie) || ! str_contains($rawCookie, '|')) {
             return null;
         }
 
-        $user = SentryUser::where('id', $userId)->where('is_active', true)->first();
-        if (! $user) {
-            session()->forget([self::AUTH_SESSION_KEY, self::PROJECT_SESSION_KEY]);
+        [$cookieUserId, $rawToken] = explode('|', $rawCookie, 2);
+        if (! is_numeric($cookieUserId) || strlen($rawToken) < 20) {
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
             return null;
         }
+
+        $user = SentryUser::where('id', (int) $cookieUserId)->where('is_active', true)->first();
+        if (! $user || empty($user->remember_token)) {
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
+            return null;
+        }
+
+        $expectedHash = hash('sha256', $rawToken);
+        if (! hash_equals((string) $user->remember_token, $expectedHash)) {
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
+            return null;
+        }
+
+        $context = $this->resolveContext($user);
+        if ($user->isTefa() && ! $context['project']) {
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
+            return null;
+        }
+
+        session()->put(self::AUTH_SESSION_KEY, $user->id);
+        $this->storeSessionSnapshot($user, $context['project']?->name);
 
         return $user;
     }
 
-    public function setCurrentUser(?SentryUser $user): void
+    /**
+     * Kembalikan snapshot ringan akun terpadu untuk header Portal Belajar tanpa query DB berulang.
+     * Tetap memeriksa cookie cache remember apabila session PHP kosong namun cookie SSO ada.
+     */
+    public function currentSessionSnapshot(): ?array
+    {
+        if (session()->has(self::AUTH_SNAPSHOT_KEY) && session()->has(self::AUTH_SESSION_KEY)) {
+            return session()->get(self::AUTH_SNAPSHOT_KEY);
+        }
+
+        if (! session()->has(self::AUTH_SESSION_KEY) && ! request()->cookies->has(self::REMEMBER_COOKIE_NAME)) {
+            return null;
+        }
+
+        $user = $this->currentUser();
+        if (! $user) {
+            return null;
+        }
+
+        return session()->get(self::AUTH_SNAPSHOT_KEY);
+    }
+
+    protected function storeSessionSnapshot(SentryUser $user, ?string $projectName = null): void
+    {
+        if ($projectName === null && ($activeProjId = (int) session()->get(self::PROJECT_SESSION_KEY, 0)) > 0) {
+            $projectName = SentryProject::where('id', $activeProjId)->value('name');
+        }
+
+        session()->put(self::AUTH_SNAPSHOT_KEY, [
+            'id' => $user->id,
+            'email' => $user->email,
+            'name' => $user->displayName(),
+            'avatar' => $user->avatar ?: '👤',
+            'is_internal' => $user->isInternal(),
+            'tier_label' => $user->tierLabel(),
+            'project_name' => $projectName,
+        ]);
+    }
+
+    public function setCurrentUser(?SentryUser $user, bool $remember = false, ?string $projectName = null): void
     {
         if (! $user) {
-            session()->forget([self::AUTH_SESSION_KEY, self::PROJECT_SESSION_KEY]);
+            $activeId = session()->get(self::AUTH_SESSION_KEY);
+            if (! $activeId && is_string($raw = request()->cookie(self::REMEMBER_COOKIE_NAME)) && str_contains($raw, '|')) {
+                $parts = explode('|', $raw, 2);
+                $activeId = is_numeric($parts[0]) ? (int) $parts[0] : null;
+            }
+            if ($activeId) {
+                SentryUser::where('id', (int) $activeId)->update(['remember_token' => null]);
+            }
+
+            session()->forget([self::AUTH_SESSION_KEY, self::PROJECT_SESSION_KEY, self::AUTH_SNAPSHOT_KEY]);
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
             return;
         }
 
         session()->put(self::AUTH_SESSION_KEY, $user->id);
+        $this->storeSessionSnapshot($user, $projectName);
+
+        if ($remember) {
+            $rawToken = Str::random(64);
+            $user->forceFill(['remember_token' => hash('sha256', $rawToken)])->save();
+            Cookie::queue(
+                self::REMEMBER_COOKIE_NAME,
+                $user->id . '|' . $rawToken,
+                self::REMEMBER_COOKIE_MINUTES,
+                '/',
+                null,
+                null,
+                true,
+                false,
+                'lax'
+            );
+        }
+    }
+
+    /**
+     * Otentikasi terpadu untuk Portal Belajar & Majastic Sentry (1 akun, 1 sesi SSO + cache cookie).
+     *
+     * @return array{ok: bool, error?: string, user?: SentryUser, context?: array, needs_onboarding?: bool}
+     */
+    public function attemptUnifiedLogin(string $identifier, string $password, bool $remember = true): array
+    {
+        $this->ensureBootstrapped();
+
+        $cleanEmail = strtolower(trim($identifier));
+        $user = SentryUser::whereRaw('LOWER(email) = ?', [$cleanEmail])->first();
+
+        if (! $user || ! $user->is_active || ! $user->verifyAndUpgradePassword(trim($password))) {
+            return [
+                'ok' => false,
+                'error' => 'Email atau password tidak sesuai, atau akun sedang nonaktif.',
+            ];
+        }
+
+        $context = $this->resolveContext($user);
+        if ($user->isTefa() && ! $context['project']) {
+            return [
+                'ok' => false,
+                'error' => 'Akun .tefa kamu belum ditautkan ke proyek mana pun. Konfirmasi langsung ke Mentor (.internal).',
+            ];
+        }
+
+        $this->setCurrentUser($user, $remember, $context['project']?->name);
+
+        $needsOnboarding = $user->isTefa()
+            && $context['membership']
+            && $context['membership']->needsOnboarding();
+
+        return [
+            'ok' => true,
+            'user' => $user,
+            'context' => $context,
+            'needs_onboarding' => $needsOnboarding,
+        ];
+    }
+
+    public function safeRedirectPath(?string $target): ?string
+    {
+        if (! is_string($target)) {
+            return null;
+        }
+
+        $target = trim($target);
+        if ($target === '' || ! str_starts_with($target, '/') || str_starts_with($target, '//')) {
+            return null;
+        }
+
+        return $target;
     }
 
     /**
@@ -103,6 +273,9 @@ class SentryWorkspaceService
 
             if ($project) {
                 session()->put(self::PROJECT_SESSION_KEY, $project->id);
+                if (session()->has(self::AUTH_SNAPSHOT_KEY)) {
+                    session()->put(self::AUTH_SNAPSHOT_KEY . '.project_name', $project->name);
+                }
             }
 
             $membership = $project
@@ -150,6 +323,9 @@ class SentryWorkspaceService
         }
 
         session()->put(self::PROJECT_SESSION_KEY, $project->id);
+        if (session()->has(self::AUTH_SNAPSHOT_KEY)) {
+            session()->put(self::AUTH_SNAPSHOT_KEY . '.project_name', $project->name);
+        }
         $membership = $memberships->firstWhere('project_id', $project->id);
 
         return [

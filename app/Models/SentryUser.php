@@ -43,14 +43,39 @@ class SentryUser extends Model
         return $this->memberships()->where('is_active', true);
     }
 
+    public static function isInternalEmail(string $email): bool
+    {
+        $clean = strtolower(trim($email));
+
+        return str_ends_with($clean, '.internal') || str_ends_with($clean, '.smk');
+    }
+
+    public function scopeInternalAccounts($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereRaw("LOWER(email) LIKE '%.internal'")
+              ->orWhereRaw("LOWER(email) LIKE '%.smk'");
+        });
+    }
+
     public function isInternal(): bool
     {
-        return str_ends_with(strtolower(trim((string) $this->email)), '.internal');
+        return static::isInternalEmail((string) $this->email);
     }
 
     public function isTefa(): bool
     {
         return ! $this->isInternal();
+    }
+
+    public function tierLabel(): string
+    {
+        $clean = strtolower(trim((string) $this->email));
+        if (str_ends_with($clean, '.smk')) {
+            return 'Guru (.smk)';
+        }
+
+        return $this->isInternal() ? 'Mentor (.internal)' : 'Developer (.tefa)';
     }
 
     public function displayName(): string
