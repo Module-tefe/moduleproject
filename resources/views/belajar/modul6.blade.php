@@ -20,11 +20,8 @@
             <a href="{{ route('belajar.modul5') }}" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-chevron-left me-1"></i> Modul 5
             </a>
-            <a href="{{ route('lab-kasus.index') }}" class="btn btn-warning btn-sm px-3 text-dark fw-bold">
-                <i class="bi bi-tools me-1"></i> Praktik di Studi Kasus Lab <i class="bi bi-arrow-right ms-1"></i>
-            </a>
-            <a href="{{ route('tugas.index') }}" class="btn btn-primary btn-sm px-3">
-                <i class="bi bi-clipboard-check me-1"></i> Cek Tugas Siswa
+            <a href="{{ route('belajar.keamanan') }}" class="btn btn-danger btn-sm px-3 fw-bold">
+                <i class="bi bi-shield-lock-fill me-1"></i> Lanjut Level 4: Keamanan Web <i class="bi bi-arrow-right ms-1"></i>
             </a>
         </div>
     </div>
@@ -483,17 +480,17 @@
     <div class="card border-0 rounded-4 p-4 text-white shadow-sm" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
         <div class="row align-items-center">
             <div class="col-lg-8 mb-3 mb-lg-0">
-                <h4 class="fw-bold mb-1"><i class="bi bi-award-fill text-warning me-2"></i>Selamat! Anda Telah Mempelajari Seluruh 6 Modul!</h4>
+                <h4 class="fw-bold mb-1"><i class="bi bi-award-fill text-warning me-2"></i>Selamat! Level 3 (Inti Laravel Modul 1–6) Selesai!</h4>
                 <p class="text-light text-opacity-75 small mb-0">
-                    Sekarang saatnya menguji keterampilan Anda secara nyata di <strong>Studi Kasus Lab Inventaris</strong> (memperbaiki bug yang tersisa) dan menyelesaikan proyek mandiri di folder <strong>tugas-siswa</strong>!
+                    Langkah selanjutnya adalah naik ke <strong>Level 4: Keamanan Web &amp; Role Management Laravel</strong> agar aplikasi Anda aman dan memiliki otorisasi multi-peran!
                 </p>
             </div>
             <div class="col-lg-4 text-lg-end">
-                <a href="{{ route('lab-kasus.index') }}" class="btn btn-warning fw-bold px-4 py-2 me-2 mb-2 mb-sm-0">
-                    <i class="bi bi-play-fill me-1"></i> Studi Kasus Lab
+                <a href="{{ route('belajar.keamanan') }}" class="btn btn-warning fw-bold px-4 py-2 me-2 mb-2 mb-sm-0">
+                    <i class="bi bi-shield-lock-fill me-1"></i> Level 4: Keamanan Web
                 </a>
-                <a href="{{ route('tugas.index') }}" class="btn btn-outline-light px-3 py-2">
-                    <i class="bi bi-clipboard-check me-1"></i> Autochecker Tugas
+                <a href="{{ route('belajar.kurikulum.show', 'role-management') }}" class="btn btn-outline-light px-3 py-2">
+                    <i class="bi bi-person-lock me-1"></i> Role Management
                 </a>
             </div>
         </div>

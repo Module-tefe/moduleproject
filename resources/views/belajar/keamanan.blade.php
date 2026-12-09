@@ -17,8 +17,8 @@
             <span class="text-muted small">Mempelajari &amp; menguji 6 teknik keamanan standar industri yang wajib dikuasai programmer web SMK</span>
         </div>
         <div>
-            <a href="{{ route('lab-kasus.index') }}" class="btn btn-warning text-dark fw-bold btn-sm px-3 shadow-sm">
-                <i class="bi bi-tools me-1"></i> Kembali ke Kasus Lab
+            <a href="{{ route('belajar.kurikulum.show', 'role-management') }}" class="btn btn-primary fw-bold btn-sm px-3 shadow-sm">
+                <i class="bi bi-person-lock me-1"></i> Lanjut: Role Management Laravel &rarr;
             </a>
         </div>
     </div>
@@ -218,8 +218,8 @@
                     </ul>
                 </div>
 
-                <a href="{{ route('lab-kasus.trash') }}" class="btn btn-outline-danger btn-sm w-100 fw-bold">
-                    <i class="bi bi-trash3 me-1"></i> Buka Tong Sampah (Recycle Bin) Inventaris Lab &rarr;
+                <a href="{{ route('belajar.kurikulum.show', 'role-management') }}" class="btn btn-outline-danger btn-sm w-100 fw-bold">
+                    <i class="bi bi-person-lock me-1"></i> Lanjut ke Praktik Role Management &amp; Middleware &rarr;
                 </a>
             </div>
         </div>

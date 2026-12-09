@@ -44,7 +44,7 @@ class BelajarController extends Controller
      */
     public function modul4()
     {
-        $items = Item::all();
+        $items = $this->safeSampleItems();
         return view('belajar.modul4', compact('items'));
     }
 
@@ -53,8 +53,25 @@ class BelajarController extends Controller
      */
     public function modul5()
     {
-        $items = Item::all();
+        $items = $this->safeSampleItems();
         return view('belajar.modul5', compact('items'));
+    }
+
+    protected function safeSampleItems()
+    {
+        try {
+            $items = Item::all();
+            if ($items->isNotEmpty()) {
+                return $items;
+            }
+        } catch (\Throwable) {
+            // Fallback bila tabel items belum dibuat di database target
+        }
+
+        return collect([
+            (object) ['id' => 1, 'kode_barang' => 'LAB-001', 'nama_barang' => 'Router Mikrotik RB951', 'kategori' => 'Jaringan', 'stok' => 8, 'kondisi' => 'Baik', 'created_at' => now(), 'updated_at' => now()],
+            (object) ['id' => 2, 'kode_barang' => 'LAB-002', 'nama_barang' => 'Proyektor Epson EB-X500', 'kategori' => 'Multimedia', 'stok' => 3, 'kondisi' => 'Baik', 'created_at' => now(), 'updated_at' => now()],
+        ]);
     }
 
     /**

@@ -21,11 +21,8 @@
             <p class="text-muted small mb-0">Panduan lengkap arsitektur, database ERD, alur routing slug, dan aplikasi implementasi standar industri</p>
         </div>
         <div class="d-flex gap-2">
-            <a href="{{ route('ukk.admin.login') }}" class="btn btn-primary btn-sm px-3 fw-bold">
-                <i class="bi bi-speedometer2 me-1"></i> Buka Dashboard Admin UMKM
-            </a>
-            <a href="{{ route('umkm.show', 'kue-enak-bu-sri') }}" target="_blank" class="btn btn-warning btn-sm text-dark fw-bold px-3">
-                <i class="bi bi-eye me-1"></i> Lihat Demo Publik (Kue Bu Sri)
+            <a href="{{ route('belajar.kurikulum.show', 'pkl') }}" class="btn btn-outline-secondary btn-sm px-3">
+                <i class="bi bi-chevron-left me-1"></i> Sebelumnya: PKL
             </a>
             <a href="{{ route('belajar.ukk.uji') }}" class="btn btn-success btn-sm px-3 fw-bold">
                 <i class="bi bi-patch-check-fill me-1"></i> Uji Kompetensi (5 Skenario)
@@ -633,52 +630,31 @@ function handleSimNamaInput(nama) {
         </div>
     </div>
 
-    <!-- 4. PINTU MENUJU MODUL APLIKASI NYATA UKK -->
+    <!-- 4. EVALUASI & RINGKASAN ARSITEKTUR UKK -->
     <div class="row g-4 mb-4">
-        <!-- MODUL 1: DASHBOARD ADMIN -->
-        <div class="col-lg-4">
+        <!-- KARTU 1: ARSITEKTUR ROUTE & SLUG -->
+        <div class="col-lg-6">
             <div class="card border-0 shadow-sm rounded-4 h-100 p-4 bg-white">
                 <div class="d-flex align-items-center mb-3">
                     <div class="bg-primary text-white rounded-3 p-3 me-3 fs-4 shadow-sm">
-                        <i class="bi bi-speedometer2"></i>
+                        <i class="bi bi-diagram-3"></i>
                     </div>
                     <div>
-                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-1">Aplikasi Admin</span>
-                        <h5 class="fw-bold text-dark mb-0">Dashboard Admin UKK</h5>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-1">Arsitektur Sistem</span>
+                        <h5 class="fw-bold text-dark mb-0">Kembali ke Peta Kurikulum</h5>
                     </div>
                 </div>
                 <p class="text-secondary small mb-3">
-                    Replikasi dashboard persis seperti Lampiran Page 5 Soal UKK: Form buat portofolio, stats widget, tabel aktivitas, edit, hapus, dan switch publish/draft.
+                    Tinjau ulang materi prasyarat dari Level 1 (Logika, PHP, MySQL) hingga Level 5 (Route Model Binding, N+1 Query, Storage, Transactions) sebelum mengeksekusi proyek UKK Anda di lokal.
                 </p>
-                <a href="{{ route('ukk.admin.dashboard') }}" class="btn btn-primary btn-sm w-100 fw-bold">
-                    <i class="bi bi-box-arrow-in-right me-1"></i> Buka Dashboard Admin &rarr;
+                <a href="{{ route('belajar.index') }}" class="btn btn-primary btn-sm w-100 fw-bold">
+                    <i class="bi bi-map me-1"></i> Buka Peta Kurikulum 6 Level &rarr;
                 </a>
             </div>
         </div>
 
-        <!-- MODUL 2: DEMO PUBLIK "KUE ENAK BU SRI" -->
-        <div class="col-lg-4">
-            <div class="card border-0 shadow-sm rounded-4 h-100 p-4 bg-white">
-                <div class="d-flex align-items-center mb-3">
-                    <div class="bg-warning text-dark rounded-3 p-3 me-3 fs-4 shadow-sm">
-                        <i class="bi bi-shop"></i>
-                    </div>
-                    <div>
-                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle mb-1">Landing Page Publik</span>
-                        <h5 class="fw-bold text-dark mb-0">Web UMKM "Kue Bu Sri"</h5>
-                    </div>
-                </div>
-                <p class="text-secondary small mb-3">
-                    Halaman portofolio instan satu halaman (Lampiran Page 5): headline, bio, grid produk unggulan (lapis legit, kastengel, dll), dan tombol order WhatsApp.
-                </p>
-                <a href="{{ route('umkm.show', 'kue-enak-bu-sri') }}" target="_blank" class="btn btn-warning text-dark btn-sm w-100 fw-bold">
-                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Landing Page Publik &rarr;
-                </a>
-            </div>
-        </div>
-
-        <!-- MODUL 3: UJI KOMPETENSI 5 SKENARIO -->
-        <div class="col-lg-4">
+        <!-- KARTU 2: UJI KOMPETENSI 5 SKENARIO -->
+        <div class="col-lg-6">
             <div class="card border-0 shadow-sm rounded-4 h-100 p-4 bg-white">
                 <div class="d-flex align-items-center mb-3">
                     <div class="bg-success text-white rounded-3 p-3 me-3 fs-4 shadow-sm">
