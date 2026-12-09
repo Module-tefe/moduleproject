@@ -134,11 +134,46 @@
     <!-- TOP NAVBAR -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm py-2">
         <div class="container-fluid px-lg-4">
-            <!-- Brand -->
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-white" href="{{ route('home') }}">
-                <span class="navbar-brand-badge"><i class="bi bi-fire me-1"></i>LARAVEL SMK</span>
-                <span class="fs-6 d-none d-sm-inline">Portal Belajar & Lab Praktikum</span>
-            </a>
+            <!-- POJOK KIRI ATAS: WORKSPACE SWITCHER (Portal Belajar <-> Majastic Sentry Mode Eskul) -->
+            <div class="dropdown me-2">
+                <button class="btn btn-outline-secondary border-secondary border-opacity-75 text-white dropdown-toggle d-flex align-items-center gap-2 py-1 px-2 rounded-3" type="button" data-bs-toggle="dropdown" aria-expanded="false" style="background: rgba(255,255,255,0.06);">
+                    <span class="navbar-brand-badge"><i class="bi bi-fire me-1"></i>LARAVEL SMK</span>
+                    <span class="small fw-semibold d-none d-sm-inline">Portal Belajar</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-dark shadow-lg border border-secondary border-opacity-50 mt-2" style="min-width: 300px;">
+                    <li class="px-3 py-1 text-uppercase text-secondary fw-bold" style="font-size: 0.68rem; letter-spacing: 1px;">
+                        Pilih Workspace Studio
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2 d-flex align-items-center justify-content-between" href="{{ route('eskul.index') }}">
+                            <div>
+                                <div class="fw-bold small text-info"><i class="bi bi-kanban-fill me-2"></i>Majastic Sentry: Kelas 11</div>
+                                <div class="text-light opacity-75" style="font-size: 0.72rem;">Sprint, Use Case, Obsidian Vault &amp; Guardrail PR</div>
+                            </div>
+                            <span class="badge bg-info text-dark ms-2">Buka</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item py-2 active d-flex align-items-center justify-content-between" href="{{ route('home') }}">
+                            <div>
+                                <div class="fw-bold small"><i class="bi bi-mortarboard-fill text-warning me-2"></i>Portal Belajar Laravel SMK</div>
+                                <div class="text-light opacity-75" style="font-size: 0.72rem;">Modul 1–6, Materi Lanjutan &amp; Lab UKK</div>
+                            </div>
+                            <span class="badge bg-success ms-2">Aktif</span>
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider border-secondary border-opacity-50"></li>
+                    <li class="px-3 py-2 opacity-75">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <div class="fw-semibold small text-light"><i class="bi bi-lock-fill text-secondary me-2"></i>Majastic E-PKL</div>
+                                <div class="text-secondary" style="font-size: 0.7rem;">Proyek Produksi Tim Inti (Terpisah)</div>
+                            </div>
+                            <span class="badge bg-secondary bg-opacity-50" style="font-size: 0.65rem;">Produksi</span>
+                        </div>
+                    </li>
+                </ul>
+            </div>
 
             <!-- Mobile Toggle -->
             <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
@@ -304,7 +339,8 @@
                         <li class="mb-1"><a href="{{ route('belajar.keamanan') }}" class="text-secondary text-decoration-none hover-white">&rarr; Laboratorium Keamanan Web (6 Tipe)</a></li>
                         <li class="mb-1"><a href="{{ route('lab-kasus.index') }}" class="text-secondary text-decoration-none hover-white">&rarr; Sistem Inventaris &amp; Peminjaman Lab</a></li>
                         <li class="mb-1"><a href="{{ route('tugas.index') }}" class="text-secondary text-decoration-none hover-white">&rarr; Autochecker Rapor Mandiri Siswa</a></li>
-                        <li><a href="{{ route('belajar.ukk.panduan') }}" class="text-warning text-decoration-none hover-white">&rarr; Soal UKK 2026/2027: Portofolio UMKM</a></li>
+                        <li class="mb-1"><a href="{{ route('belajar.ukk.panduan') }}" class="text-warning text-decoration-none hover-white">&rarr; Soal UKK 2026/2027: Portofolio UMKM</a></li>
+                        <li><a href="{{ route('eskul.index') }}" class="text-info fw-semibold text-decoration-none hover-white">&rarr; Majastic Sentry: Mode Ekstrakurikuler</a></li>
                     </ul>
                 </div>
             </div>

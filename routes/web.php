@@ -6,6 +6,7 @@ use App\Http\Controllers\CheckerController;
 use App\Http\Controllers\LabKasusController;
 use App\Http\Controllers\PeminjamanController;
 use App\Http\Controllers\SecurityController;
+use App\Http\Controllers\SentryController;
 use App\Http\Controllers\UkkController;
 use Illuminate\Support\Facades\Route;
 
@@ -146,4 +147,75 @@ Route::prefix('template-statis')->group(function () {
     Route::get('/edit', function () {
         return view('template_statis.edit');
     })->name('template.edit');
+});
+
+// ==========================================
+// PILAR 5: MAJASTIC SENTRY — KHUSUS KELAS 11 (SMKN 1 MAJALENGKA)
+// Workspace Switcher: Papan Tugas, Use Case & Endpoint, Obsidian Vault (GitHub), Guardrail PR, Sprint & Evaluasi, Kelompok & Akun
+// ==========================================
+Route::prefix('eskul')->name('eskul.')->group(function () {
+    // Autentikasi Bersih (Zero Public Signup, No Quick-Switch)
+    Route::get('/login', [SentryController::class, 'loginPage'])->name('login');
+    Route::post('/login', [SentryController::class, 'loginProcess'])->name('login.process');
+
+    // Seluruh Workspace Terproteksi Hard Auth Gate & Isolasi Projek
+    Route::middleware('sentry.auth')->group(function () {
+        Route::post('/logout', [SentryController::class, 'logout'])->name('logout');
+        Route::post('/password', [SentryController::class, 'updateOwnPassword'])->name('password.update');
+
+        // Onboarding Pemilihan Role Dev (khusus .tefa yang role-nya masih NULL)
+        Route::get('/onboarding', [SentryController::class, 'onboardingPage'])->name('onboarding');
+        Route::post('/onboarding', [SentryController::class, 'onboardingStore'])->name('onboarding.store');
+
+        // Manajemen Multi-Projek (Scalable per Angkatan / Tim)
+        Route::get('/projects', [SentryController::class, 'projectsIndex'])->name('projects.index');
+        Route::post('/projects', [SentryController::class, 'storeProject'])->name('projects.store');
+        Route::post('/projects/{projectId}/switch', [SentryController::class, 'switchProject'])->name('projects.switch');
+        Route::put('/project', [SentryController::class, 'updateProject'])->name('project.update');
+        Route::put('/project/dev-roles', [SentryController::class, 'updateProjectDevRoles'])->name('project.dev-roles');
+
+        // Tab 1: Papan Tugas (Kanban Studio + Auto-Guardrail + Verifikasi Divisi -> Lead Mentor)
+        Route::get('/', [SentryController::class, 'board'])->name('index');
+        Route::post('/tasks', [SentryController::class, 'storeTask'])->name('tasks.store');
+        Route::put('/tasks/{taskId}/endpoint', [SentryController::class, 'updateTaskEndpoint'])->name('tasks.endpoint.update');
+        Route::post('/tasks/{taskId}/status', [SentryController::class, 'updateTaskStatus'])->name('tasks.status');
+        Route::post('/tasks/{taskId}/submit-pr', [SentryController::class, 'submitPr'])->name('tasks.submit-pr');
+        Route::post('/tasks/{taskId}/verify-division', [SentryController::class, 'verifyDivisionPr'])->name('tasks.verify-division');
+        Route::post('/tasks/{taskId}/blocker', [SentryController::class, 'reportBlocker'])->name('tasks.blocker');
+        Route::delete('/tasks/{taskId}', [SentryController::class, 'deleteTask'])->name('tasks.delete');
+
+        // Tab 2: Master Data & API Contract Registry (Per Divisi / Sub-Web)
+        Route::get('/use-cases', [SentryController::class, 'useCases'])->name('use-cases');
+        Route::post('/use-cases', [SentryController::class, 'storeUseCase'])->name('use-cases.store');
+        Route::post('/api-contracts', [SentryController::class, 'storeApiContract'])->name('contracts.store');
+        Route::put('/api-contracts/{contractId}', [SentryController::class, 'updateApiContract'])->name('contracts.update');
+        Route::post('/api-contracts/{contractId}/status', [SentryController::class, 'updateApiContractStatus'])->name('contracts.status');
+
+        // Tab 3: Obsidian Vault Reader (GitHub Public)
+        Route::get('/obsidian', [SentryController::class, 'obsidianReader'])->name('obsidian');
+        Route::put('/obsidian/config', [SentryController::class, 'updateObsidianConfig'])->name('obsidian.config');
+
+        // Pengaturan Guardrail Sekunder (.internal)
+        Route::get('/guardrail', [SentryController::class, 'guardrail'])->name('guardrail');
+        Route::post('/guardrail/check', [SentryController::class, 'runGuardrailCheck'])->name('guardrail.check');
+        Route::post('/guardrail/files', [SentryController::class, 'addProtectedFile'])->name('guardrail.files.add');
+        Route::delete('/guardrail/files', [SentryController::class, 'removeProtectedFile'])->name('guardrail.files.remove');
+        Route::post('/guardrail/groups/{divisionId}/rules', [SentryController::class, 'updateGroupGuardrailRule'])->name('guardrail.group.rules');
+        Route::delete('/guardrail/groups/{divisionId}/rules', [SentryController::class, 'removeGroupGuardrailRule'])->name('guardrail.group.rules.remove');
+
+        // Tab 5: Sprint Mingguan & Evaluasi Bulanan
+        Route::get('/sprint', [SentryController::class, 'sprintAndEvaluation'])->name('sprint');
+        Route::post('/sprint/{sprintId}/mark', [SentryController::class, 'markSprint'])->name('sprint.mark');
+
+        // Tab 6: Tim, Divisi & Rekrutmen Projek
+        Route::get('/kelompok', [SentryController::class, 'groupsAndAccounts'])->name('kelompok');
+        Route::post('/groups', [SentryController::class, 'storeGroup'])->name('groups.store');
+        Route::post('/accounts', [SentryController::class, 'storeAccount'])->name('accounts.store');
+        Route::post('/accounts/{userId}/assign', [SentryController::class, 'assignAccountGroup'])->name('accounts.assign');
+        Route::post('/accounts/{userId}/reset-password', [SentryController::class, 'resetAccountPassword'])->name('accounts.reset-password');
+
+        // Tab 7 (.internal Only): Tarik ke Obsidian (.md Export)
+        Route::get('/export-obsidian', [SentryController::class, 'exportObsidian'])->name('export-obsidian');
+        Route::get('/export-obsidian/download', [SentryController::class, 'downloadObsidianMarkdown'])->name('export-obsidian.download');
+    });
 });

@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\SentryApiContract;
+use App\Models\SentryDivision;
+use App\Models\SentryProject;
+use App\Models\SentryProjectMembership;
+use App\Models\SentryTask;
+use App\Models\SentryUser;
+use Database\Seeders\SentrySeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class EskulModeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function loginAs(string $email, string $password): \Illuminate\Testing\TestResponse
+    {
+        return $this->post('/eskul/login', [
+            'email' => $email,
+            'password' => $password,
+        ]);
+    }
+
+    public function test_unauthenticated_requests_redirect_to_clean_login_page_without_leaked_credentials(): void
+    {
+        $protectedRoutes = [
+            '/eskul',
+            '/eskul/use-cases',
+            '/eskul/obsidian',
+            '/eskul/guardrail',
+            '/eskul/sprint',
+            '/eskul/kelompok',
+            '/eskul/projects',
+            '/eskul/export-obsidian',
+        ];
+
+        foreach ($protectedRoutes as $route) {
+            $this->get($route)->assertRedirect(route('eskul.login'));
+        }
+
+        $loginResponse = $this->get('/eskul/login');
+        $loginResponse->assertStatus(200);
+        $loginResponse->assertDontSee('Adrigodri123');
+        $loginResponse->assertDontSee('majastic123');
+        $loginResponse->assertDontSee('quick-switch');
+        $loginResponse->assertSee('Masuk ke Workspace');
+    }
+
+    public function test_authenticated_pages_load_with_navigation_and_obsidian_integration(): void
+    {
+        $this->seed(SentrySeeder::class);
+
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123')
+            ->assertRedirect(route('eskul.index'));
+
+        $pages = [
+            '/eskul' => 'Papan Tugas',
+            '/eskul/use-cases' => 'Master Data & API Contract',
+            '/eskul/obsidian' => 'Vault Obsidian',
+            '/eskul/guardrail' => 'Guardrail PR',
+            '/eskul/sprint' => 'Sprint & Histori',
+            '/eskul/kelompok' => 'Tim & Projek',
+            '/eskul/projects' => 'Kelola Semua Projek',
+            '/eskul/export-obsidian' => 'Tarik ke Obsidian',
+        ];
+
+        foreach ($pages as $route => $expectedText) {
+            $res = $this->get($route);
+            $res->assertStatus(200);
+            $res->assertSee($expectedText);
+        }
+
+        $this->get('/eskul/obsidian')
+            ->assertStatus(200)
+            ->assertSee('01-Aturan-Sprint-dan-PR.md')
+            ->assertSee('01-Peta-Sistem-Laravel.md');
+    }
+
+    public function test_supabase_plaintext_password_auto_upgrades_to_bcrypt_and_enforces_focused_onboarding(): void
+    {
+        $this->seed(SentrySeeder::class);
+        $project = SentryProject::firstOrFail();
+
+        // Simulasi insert manual langsung di Supabase Table Editor: name NULL, password plaintext, role NULL, division NULL
+        $manualUser = SentryUser::create([
+            'email' => 'baru.siswa@majastic.tefa',
+            'name' => null,
+            'password' => 'awal123',
+            'is_active' => true,
+        ]);
+
+        SentryProjectMembership::create([
+            'project_id' => $project->id,
+            'user_id' => $manualUser->id,
+            'division_id' => null,
+            'role' => null,
+            'can_verify_division' => false,
+            'is_active' => true,
+        ]);
+
+        // Mentor (.internal) tambahkan role dev custom pada proyek
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123')->assertRedirect(route('eskul.index'));
+        $this->put('/eskul/project/dev-roles', [
+            'action' => 'add',
+            'role_name' => 'MOBILE_DEV',
+        ])->assertSessionHas('sentry_success');
+        $this->post('/eskul/logout')->assertRedirect(route('eskul.login'));
+
+        // Akun baru login dengan password plaintext -> auto-upgrade ke hash Bcrypt & wajib ke /eskul/onboarding
+        $this->loginAs('baru.siswa@majastic.tefa', 'awal123')
+            ->assertRedirect(route('eskul.onboarding'));
+
+        $manualUser->refresh();
+        $this->assertNotSame('awal123', $manualUser->password);
+        $this->assertTrue(Hash::check('awal123', $manualUser->password));
+        $this->assertSame('baru.siswa', $manualUser->displayName());
+
+        // Coba akses /eskul sebelum pilih role -> harus dipaksa ke onboarding
+        $this->get('/eskul')->assertRedirect(route('eskul.onboarding'));
+
+        $onboardingPage = $this->get('/eskul/onboarding');
+        $onboardingPage->assertStatus(200);
+        $onboardingPage->assertSee('baru.siswa');
+        $onboardingPage->assertSee('MOBILE_DEV');
+
+        // Role MENTOR harus ditolak
+        $this->post('/eskul/onboarding', [
+            'role' => 'MENTOR',
+        ])->assertSessionHasErrors('role');
+
+        // Pilih role dev custom MOBILE_DEV + ganti password
+        $this->post('/eskul/onboarding', [
+            'role' => 'MOBILE_DEV',
+            'new_password' => 'rahasia99',
+            'new_password_confirmation' => 'rahasia99',
+        ])->assertRedirect(route('eskul.index'));
+
+        $manualUser->refresh();
+        $this->assertTrue(Hash::check('rahasia99', $manualUser->password));
+
+        // Setelah onboarding tapi belum ditempatkan Mentor ke divisi -> tampil banner tunggu penempatan & tidak bisa ubah task divisi
+        $this->get('/eskul')
+            ->assertStatus(200)
+            ->assertSee('Menunggu Penempatan Divisi');
+
+        $sub1Task = SentryTask::where('project_id', $project->id)->firstOrFail();
+        $this->post("/eskul/tasks/{$sub1Task->id}/status", [
+            'status' => 'IN_PROGRESS',
+        ])->assertSessionHas('sentry_error');
+
+        // Mentor menempatkan siswa ke divisi tugas tersebut -> siswa bisa langsung mengubah status tugas divisinya
+        $this->post('/eskul/logout');
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->post("/eskul/accounts/{$manualUser->id}/assign", [
+            'group_id' => $sub1Task->division_id,
+            'role' => 'MOBILE_DEV',
+        ])->assertSessionHas('sentry_success');
+        $this->post('/eskul/logout');
+
+        $this->loginAs('baru.siswa@majastic.tefa', 'rahasia99')->assertRedirect(route('eskul.index'));
+        $this->post("/eskul/tasks/{$sub1Task->id}/status", [
+            'status' => 'IN_PROGRESS',
+        ])->assertSessionHas('sentry_success');
+
+        $this->assertDatabaseHas('sentry_tasks', [
+            'id' => $sub1Task->id,
+            'status' => 'IN_PROGRESS',
+        ]);
+    }
+
+    public function test_strict_multi_project_isolation_between_internal_and_tefa_accounts(): void
+    {
+        $this->seed(SentrySeeder::class);
+        $mentor = SentryUser::where('email', 'damos@majastic.internal')->firstOrFail();
+
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123')->assertRedirect(route('eskul.index'));
+
+        // Mentor (.internal) membuat Proyek #2 (reusing mentor sama)
+        $this->post('/eskul/projects', [
+            'name' => 'Portal Sekolah Angkatan 2026',
+            'description' => 'Proyek terisolasi angkatan baru',
+            'status' => 'ACTIVE',
+            'multi_division_mode' => 1,
+            'mentor_user_id' => $mentor->id,
+            'github_repo' => 'majastic/portal-2026',
+            'dev_roles_csv' => 'BACKEND,FRONTEND',
+        ])->assertRedirect(route('eskul.kelompok'));
+
+        $project2 = SentryProject::where('name', 'Portal Sekolah Angkatan 2026')->firstOrFail();
+        $this->assertSame($mentor->id, $project2->mentor_user_id);
+
+        $this->post('/eskul/logout');
+
+        // Dev .tefa dari Proyek #1 tidak boleh mengakses halaman /eskul/projects maupun Proyek #2
+        $this->loginAs('hanan@majastic.tefa', 'majastic123')->assertRedirect(route('eskul.index'));
+        $this->get('/eskul/projects')->assertStatus(403);
+        $this->get("/eskul?project={$project2->id}")->assertStatus(403);
+        $this->post("/eskul/projects/{$project2->id}/switch")->assertStatus(403);
+        $this->post('/eskul/logout');
+
+        // Mentor (.internal) bebas berpindah antar Proyek #1 dan Proyek #2
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->post("/eskul/projects/{$project2->id}/switch")
+            ->assertRedirect(route('eskul.index'));
+        $this->get('/eskul')
+            ->assertStatus(200)
+            ->assertSee('Portal Sekolah Angkatan 2026');
+    }
+
+    public function test_division_api_contract_guardrail_pr_verification_and_obsidian_export(): void
+    {
+        $this->seed(SentrySeeder::class);
+        $project = SentryProject::firstOrFail();
+        $sub1 = SentryDivision::where('project_id', $project->id)->where('code', 'SUB-01')->firstOrFail();
+        $sub2 = SentryDivision::where('project_id', $project->id)->where('code', 'SUB-02')->firstOrFail();
+
+        // Login sebagai Hanan (FULLSTACK + Verifier SUB-01)
+        $this->loginAs('hanan@majastic.tefa', 'majastic123')->assertRedirect(route('eskul.index'));
+
+        // Hanan boleh buat API Contract di SUB-01
+        $this->post('/eskul/api-contracts', [
+            'provider_group_id' => $sub1->id,
+            'name' => 'GET Verifikasi Token Lintas Sub-Web',
+            'method' => 'GET',
+            'path' => '/api/v1/sso/verify',
+            'auth_type' => 'Bearer Sanctum Token',
+            'status' => 'MOCK_READY',
+            'version' => 'v1.1',
+            'consumer_group_ids' => [$sub2->id],
+            'response_success_example' => '{"valid":true,"division":"SUB-01"}',
+        ])->assertSessionHas('sentry_success');
+
+        $this->assertDatabaseHas('sentry_api_contracts', [
+            'project_id' => $project->id,
+            'provider_division_id' => $sub1->id,
+            'path' => '/api/v1/sso/verify',
+        ]);
+
+        // Hanan DILARANG membuat API Contract milik SUB-02
+        $this->post('/eskul/api-contracts', [
+            'provider_group_id' => $sub2->id,
+            'name' => 'Ilegal Cross Division Contract',
+            'method' => 'POST',
+            'path' => '/api/v1/kasir/hack',
+            'auth_type' => 'None',
+            'status' => 'DRAFT',
+            'response_success_example' => '{}',
+        ])->assertStatus(403);
+
+        // Setor PR #29 (simulasi menyentuh file terproteksi -> WARNING) pada task SUB-01
+        $sub1Task = SentryTask::where('project_id', $project->id)
+            ->where('division_id', $sub1->id)
+            ->firstOrFail();
+
+        $this->post("/eskul/tasks/{$sub1Task->id}/submit-pr", [
+            'github_pr_url' => '#29',
+            'pr_summary' => 'Update composer dependency untuk SSO client.',
+        ])->assertSessionHas('sentry_error');
+
+        $sub1Task->refresh();
+        $this->assertSame('REVIEW', $sub1Task->status);
+        $this->assertSame('WARNING', $sub1Task->integrity_check['status']);
+
+        // Verifikator Divisi (Hanan) memverifikasi tahap divisi
+        $this->post("/eskul/tasks/{$sub1Task->id}/verify-division")
+            ->assertSessionHas('sentry_success');
+
+        // Hanan (.tefa) tidak boleh langsung menyetujui DONE
+        $this->post("/eskul/tasks/{$sub1Task->id}/status", [
+            'status' => 'DONE',
+        ])->assertSessionHas('sentry_error');
+        $this->post('/eskul/logout');
+
+        // Mentor (.internal) approve DONE dan export Obsidian Markdown
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->post("/eskul/tasks/{$sub1Task->id}/status", [
+            'status' => 'DONE',
+        ])->assertSessionHas('sentry_success');
+
+        $this->assertDatabaseHas('sentry_tasks', [
+            'id' => $sub1Task->id,
+            'status' => 'DONE',
+        ]);
+
+        $exportRes = $this->get('/eskul/export-obsidian');
+        $exportRes->assertStatus(200);
+        $exportRes->assertSee('/api/v1/sso/verify');
+
+        $downloadRes = $this->get('/eskul/export-obsidian/download');
+        $downloadRes->assertStatus(200);
+        $this->assertStringContainsString('attachment;', (string) $downloadRes->headers->get('Content-Disposition'));
+    }
+}

@@ -78,7 +78,7 @@
         <div class="row g-3 mb-4">
             <div class="col-md-4">
                 <div class="card h-100 border-0 shadow-sm">
-                    <div class="card-body">
+                    <div class="card-body">nan →
                         <div class="d-flex align-items-center mb-2">
                             <span class="step-badge bg-primary text-white me-2">1</span>
                             <h6 class="card-title mb-0 fw-bold">Clone / Fork Repo</h6>
