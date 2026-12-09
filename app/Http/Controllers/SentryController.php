@@ -87,6 +87,56 @@ class SentryController extends Controller
             && ($membership->can_verify_division || str_contains(strtoupper((string) $membership->role), 'FULLSTACK'));
     }
 
+    public function health()
+    {
+        $sanitize = static fn (string $msg): string => (string) preg_replace('/:\/\/[^@\s]+@/', '://***@', $msg);
+
+        $dbUrl = (string) env('DB_URL', '');
+        $info = [
+            'php_version' => PHP_VERSION,
+            'app_env' => config('app.env'),
+            'app_key_set' => ! empty(config('app.key')),
+            'pdo_pgsql_loaded' => extension_loaded('pdo_pgsql'),
+            'pdo_sqlite_loaded' => extension_loaded('pdo_sqlite'),
+            'db_default' => config('database.default'),
+            'db_url_set' => $dbUrl !== '',
+            'db_url_host' => $dbUrl !== '' ? parse_url($dbUrl, PHP_URL_HOST) : null,
+            'db_url_port' => $dbUrl !== '' ? parse_url($dbUrl, PHP_URL_PORT) : null,
+            'session_driver' => config('session.driver'),
+            'db_ping' => null,
+            'sentry_users_count' => null,
+            'bootstrap_status' => null,
+        ];
+
+        try {
+            \Illuminate\Support\Facades\DB::select('select 1');
+            $info['db_ping'] = 'ok';
+        } catch (\Throwable $e) {
+            $info['db_ping'] = $e::class . ': ' . $sanitize($e->getMessage());
+        }
+
+        try {
+            $info['sentry_users_count'] = SentryUser::count();
+        } catch (\Throwable $e) {
+            $info['sentry_users_count'] = $e::class . ': ' . $sanitize($e->getMessage());
+        }
+
+        try {
+            $this->workspace->ensureBootstrapped();
+            $info['bootstrap_status'] = 'ok (users=' . SentryUser::count() . ', projects=' . SentryProject::count() . ')';
+        } catch (\Throwable $e) {
+            $info['bootstrap_status'] = sprintf(
+                '%s: %s @ %s:%d',
+                $e::class,
+                $sanitize($e->getMessage()),
+                basename($e->getFile()),
+                $e->getLine()
+            );
+        }
+
+        return response()->json($info);
+    }
+
     // =========================================================
     // AUTENTIKASI BERSIH (.internal vs .tefa) & ONBOARDING
     // =========================================================
