@@ -35,8 +35,22 @@ class SentryWorkspaceService
 
     public function ensureBootstrapped(): void
     {
-        if (SentryUser::count() === 0 || SentryProject::count() === 0) {
+        if (request()->attributes->get('sentry_bootstrapped')) {
+            return;
+        }
+
+        if (! app()->runningUnitTests() && session()->get('sentry_db_bootstrapped') === true) {
+            request()->attributes->set('sentry_bootstrapped', true);
+            return;
+        }
+
+        if (! SentryUser::exists() || ! SentryProject::exists()) {
             (new SentrySeeder())->run();
+        }
+
+        request()->attributes->set('sentry_bootstrapped', true);
+        if (! app()->runningUnitTests()) {
+            session()->put('sentry_db_bootstrapped', true);
         }
     }
 
@@ -235,11 +249,92 @@ class SentryWorkspaceService
         }
     }
 
+    /**
+     * Hitung statistik seluruh divisi dalam 1x query proyek (menghindari N+1 query).
+     *
+     * @return array<int, array<string, int>>
+     */
+    public function computeDivisionStatsBatch(
+        SentryProject $project,
+        Collection $divisions,
+        ?Collection $preloadedTasks = null,
+        ?Collection $preloadedContracts = null,
+    ): array {
+        $tasks = $preloadedTasks ?? SentryTask::where('project_id', $project->id)
+            ->get(['id', 'division_id', 'assignee_user_id', 'status', 'is_custom_for_division', 'github_pr_url', 'division_verified_by_user_id', 'integrity_check', 'last_updated_at']);
+
+        $contracts = $preloadedContracts ?? SentryApiContract::where('project_id', $project->id)
+            ->get(['id', 'provider_division_id', 'status']);
+
+        $tasksByDiv = $tasks->groupBy('division_id');
+        $contractsByDiv = $contracts->groupBy('provider_division_id');
+
+        $stats = [];
+        foreach ($divisions as $division) {
+            $stats[$division->id] = $this->summarizeDivisionStats(
+                $tasksByDiv->get($division->id, collect()),
+                $contractsByDiv->get($division->id, collect()),
+            );
+        }
+
+        return $stats;
+    }
+
     public function computeDivisionStats(SentryDivision $division, SentryProject $project): array
     {
         $tasks = SentryTask::where('project_id', $project->id)->where('division_id', $division->id)->get();
         $contracts = SentryApiContract::where('project_id', $project->id)->where('provider_division_id', $division->id)->get();
 
+        return $this->summarizeDivisionStats($tasks, $contracts);
+    }
+
+    /**
+     * Hitung statistik seluruh anggota proyek dalam 1x query histori + reuse tasks (menghindari N+1 query).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function computeMemberStatsBatch(SentryProject $project, ?Collection $preloadedTasks = null): array
+    {
+        $tasks = $preloadedTasks ?? SentryTask::where('project_id', $project->id)
+            ->get(['id', 'assignee_user_id', 'status', 'github_pr_url', 'integrity_check']);
+
+        $histories = SentryHistory::where('project_id', $project->id)
+            ->latest('id')
+            ->limit(150)
+            ->get();
+
+        $tasksByUser = $tasks->groupBy('assignee_user_id');
+        $historiesByUser = $histories->groupBy('user_id');
+
+        $userIds = $tasksByUser->keys()->merge($historiesByUser->keys())->filter()->unique();
+        $stats = [];
+        foreach ($userIds as $userId) {
+            $stats[(int) $userId] = $this->summarizeMemberStats(
+                $tasksByUser->get($userId, collect()),
+                $historiesByUser->get($userId, collect())->take(3)->values(),
+            );
+        }
+
+        return $stats;
+    }
+
+    public function computeMemberStats(SentryUser $user, SentryProject $project): array
+    {
+        $tasks = SentryTask::where('project_id', $project->id)->where('assignee_user_id', $user->id)->get();
+        $recent = SentryHistory::where('project_id', $project->id)
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->limit(3)
+            ->get();
+
+        return $this->summarizeMemberStats($tasks, $recent);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    protected function summarizeDivisionStats(Collection $tasks, Collection $contracts): array
+    {
         return [
             'total' => $tasks->count(),
             'done' => $tasks->where('status', 'DONE')->count(),
@@ -257,15 +352,11 @@ class SentryWorkspaceService
         ];
     }
 
-    public function computeMemberStats(SentryUser $user, SentryProject $project): array
+    /**
+     * @return array<string, mixed>
+     */
+    protected function summarizeMemberStats(Collection $tasks, Collection $recent): array
     {
-        $tasks = SentryTask::where('project_id', $project->id)->where('assignee_user_id', $user->id)->get();
-        $recent = SentryHistory::where('project_id', $project->id)
-            ->where('user_id', $user->id)
-            ->latest('id')
-            ->limit(3)
-            ->get();
-
         return [
             'total_tasks' => $tasks->count(),
             'done_tasks' => $tasks->where('status', 'DONE')->count(),

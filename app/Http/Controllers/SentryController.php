@@ -87,56 +87,6 @@ class SentryController extends Controller
             && ($membership->can_verify_division || str_contains(strtoupper((string) $membership->role), 'FULLSTACK'));
     }
 
-    public function health()
-    {
-        $sanitize = static fn (string $msg): string => (string) preg_replace('/:\/\/[^@\s]+@/', '://***@', $msg);
-
-        $dbUrl = (string) env('DB_URL', '');
-        $info = [
-            'php_version' => PHP_VERSION,
-            'app_env' => config('app.env'),
-            'app_key_set' => ! empty(config('app.key')),
-            'pdo_pgsql_loaded' => extension_loaded('pdo_pgsql'),
-            'pdo_sqlite_loaded' => extension_loaded('pdo_sqlite'),
-            'db_default' => config('database.default'),
-            'db_url_set' => $dbUrl !== '',
-            'db_url_host' => $dbUrl !== '' ? parse_url($dbUrl, PHP_URL_HOST) : null,
-            'db_url_port' => $dbUrl !== '' ? parse_url($dbUrl, PHP_URL_PORT) : null,
-            'session_driver' => config('session.driver'),
-            'db_ping' => null,
-            'sentry_users_count' => null,
-            'bootstrap_status' => null,
-        ];
-
-        try {
-            \Illuminate\Support\Facades\DB::select('select 1');
-            $info['db_ping'] = 'ok';
-        } catch (\Throwable $e) {
-            $info['db_ping'] = $e::class . ': ' . $sanitize($e->getMessage());
-        }
-
-        try {
-            $info['sentry_users_count'] = SentryUser::count();
-        } catch (\Throwable $e) {
-            $info['sentry_users_count'] = $e::class . ': ' . $sanitize($e->getMessage());
-        }
-
-        try {
-            $this->workspace->ensureBootstrapped();
-            $info['bootstrap_status'] = 'ok (users=' . SentryUser::count() . ', projects=' . SentryProject::count() . ')';
-        } catch (\Throwable $e) {
-            $info['bootstrap_status'] = sprintf(
-                '%s: %s @ %s:%d',
-                $e::class,
-                $sanitize($e->getMessage()),
-                basename($e->getFile()),
-                $e->getLine()
-            );
-        }
-
-        return response()->json($info);
-    }
-
     // =========================================================
     // AUTENTIKASI BERSIH (.internal vs .tefa) & ONBOARDING
     // =========================================================
@@ -1282,14 +1232,18 @@ class SentryController extends Controller
         $groupSummaries = [];
         $effectiveRulesByGroup = [];
 
+        $visibleDivisionIds = $visibleDivisions->pluck('id')->all();
+        $allPrTasks = SentryTask::with('assignee')
+            ->where('project_id', $project->id)
+            ->whereIn('division_id', $visibleDivisionIds)
+            ->where(function ($q) {
+                $q->whereNotNull('github_pr_url')->orWhereNotNull('integrity_check');
+            })
+            ->get()
+            ->groupBy('division_id');
+
         foreach ($visibleDivisions as $div) {
-            $prTasks = SentryTask::with('assignee')
-                ->where('project_id', $project->id)
-                ->where('division_id', $div->id)
-                ->where(function ($q) {
-                    $q->whereNotNull('github_pr_url')->orWhereNotNull('integrity_check');
-                })
-                ->get()
+            $prTasks = $allPrTasks->get($div->id, collect())
                 ->sortBy(fn ($t) => $severityRank[$t->integrity_check['status'] ?? 'PASSED'] ?? 3)
                 ->values();
 
@@ -1494,6 +1448,19 @@ class SentryController extends Controller
             ->where('is_active', true)
             ->get();
 
+        $projectTasks = SentryTask::where('project_id', $project->id)
+            ->get(['id', 'division_id', 'assignee_user_id', 'status', 'is_custom_for_division', 'github_pr_url', 'division_verified_by_user_id', 'integrity_check', 'last_updated_at']);
+        $divisionStatsMap = $this->workspace->computeDivisionStatsBatch($project, $divisions, $projectTasks);
+        $memberStatsMap = $this->workspace->computeMemberStatsBatch($project, $projectTasks);
+        $emptyMemberStats = [
+            'total_tasks' => 0,
+            'done_tasks' => 0,
+            'pr_submitted' => 0,
+            'blocked_count' => 0,
+            'guardrail_warnings' => 0,
+            'recent_events' => collect(),
+        ];
+
         $divisionReports = [];
         foreach ($divisions as $div) {
             $divMembers = $memberships->where('division_id', $div->id)->values();
@@ -1502,12 +1469,12 @@ class SentryController extends Controller
                 $memberProgress[] = [
                     'membership' => $m,
                     'user' => $m->user,
-                    'stats' => $this->workspace->computeMemberStats($m->user, $project),
+                    'stats' => $memberStatsMap[(int) $m->user_id] ?? $emptyMemberStats,
                 ];
             }
             $divisionReports[] = [
                 'division' => $div,
-                'stats' => $this->workspace->computeDivisionStats($div, $project),
+                'stats' => $divisionStatsMap[$div->id] ?? [],
                 'members' => $memberProgress,
             ];
         }
@@ -1596,10 +1563,9 @@ class SentryController extends Controller
             ->get();
 
         $membersByDivision = [];
-        $divisionStats = [];
+        $divisionStats = $this->workspace->computeDivisionStatsBatch($project, $divisions);
         foreach ($divisions as $div) {
             $membersByDivision[$div->id] = $memberships->where('division_id', $div->id)->values();
-            $divisionStats[$div->id] = $this->workspace->computeDivisionStats($div, $project);
         }
 
         $unassignedMemberships = $memberships

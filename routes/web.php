@@ -154,9 +154,6 @@ Route::prefix('template-statis')->group(function () {
 // Workspace Switcher: Papan Tugas, Use Case & Endpoint, Obsidian Vault (GitHub), Guardrail PR, Sprint & Evaluasi, Kelompok & Akun
 // ==========================================
 Route::prefix('eskul')->name('eskul.')->group(function () {
-    // Health & Diagnostik Aman (tanpa kredensial)
-    Route::get('/health', [SentryController::class, 'health'])->name('health');
-
     // Autentikasi Bersih (Zero Public Signup, No Quick-Switch)
     Route::get('/login', [SentryController::class, 'loginPage'])->name('login');
     Route::post('/login', [SentryController::class, 'loginProcess'])->name('login.process');
