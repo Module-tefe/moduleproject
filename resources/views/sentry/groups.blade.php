@@ -167,7 +167,7 @@
 
     <!-- KARTU DIVISI & ANGGOTA -->
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        @foreach($divisions as $div)
+        @forelse($divisions as $div)
             @php
                 $divMembers = $membersByDivision[$div->id] ?? collect();
                 $stats = $divisionStats[$div->id] ?? ['done' => 0, 'total' => 0, 'contracts_live' => 0, 'contracts_total' => 0];
@@ -265,7 +265,12 @@
                     </a>
                 </div>
             </div>
-        @endforeach
+        @empty
+            <div class="md:col-span-2 xl:col-span-3 bg-white border-2 border-dashed border-slate-200 rounded-2xl p-8 text-center text-xs text-slate-500 space-y-2">
+                <div class="font-bold text-slate-700">Belum ada divisi / sub-website di projek ini</div>
+                <p>Klik tombol <strong>+ Buat Divisi / Sub-Web</strong> di atas untuk membentuk kelompok, lalu tempatkan akun siswa dari daftar tunggu.</p>
+            </div>
+        @endforelse
     </div>
 </div>
 
@@ -398,7 +403,7 @@
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Penempatan Divisi</label>
                     <select name="group_id" class="w-full rounded-xl border border-slate-300 px-2 py-2 text-xs">
                         <option value="">Belum Ditempatkan</option>
-                        @foreach($divisions as $div)
+                        @forelse($divisions as $div)
                             <option value="{{ $div->id }}">{{ $div->code }} — {{ $div->name }}</option>
                         @endforeach
                     </select>

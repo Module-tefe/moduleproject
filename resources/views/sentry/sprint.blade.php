@@ -82,7 +82,7 @@
         </div>
 
         <div class="space-y-4">
-            @foreach($divisionReports as $rep)
+            @forelse($divisionReports as $rep)
                 @php
                     $div = $rep['division'];
                     $st = $rep['stats'];
@@ -168,7 +168,11 @@
                         @endforeach
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
+                    Belum ada divisi yang terbentuk pada projek ini. Rekap progres per divisi akan muncul otomatis setelah divisi &amp; anggota ditambahkan.
+                </div>
+            @endforelse
         </div>
     </div>
 

@@ -101,7 +101,7 @@
 
     <!-- MONITORING PR PER DIVISI -->
     <section class="space-y-4">
-        @foreach ($visibleDivisions as $div)
+        @forelse ($visibleDivisions as $div)
             @php
                 $summary = $groupSummaries[$div->id] ?? ['total' => 0, 'passed' => 0, 'warning' => 0, 'failed' => 0];
                 $prTasks = $prTasksByGroup[$div->id] ?? collect();
@@ -167,7 +167,11 @@
                     @endforelse
                 </div>
             </div>
-        @endforeach
+        @empty
+            <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
+                Belum ada divisi terdaftar. PR yang disetor akan tampil per divisi di sini setelah divisi dibuat di <a href="{{ route('eskul.kelompok') }}" class="text-indigo-600 font-semibold hover:underline">Tim &amp; Projek</a>.
+            </div>
+        @endforelse
     </section>
 
     <!-- INSPEKTOR PR & PROTEKSI GLOBAL -->
@@ -253,7 +257,7 @@
             </p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            @foreach ($visibleDivisions as $div)
+            @forelse ($visibleDivisions as $div)
                 @php $rules = $effectiveRulesByGroup[$div->id]; @endphp
                 <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3.5">
                     <div>
@@ -289,7 +293,11 @@
                         @endforeach
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="md:col-span-2 bg-white border border-dashed border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+                    Belum ada divisi di projek ini. Pengecualian file per divisi akan tersedia setelah divisi dibuat.
+                </div>
+            @endforelse
         </div>
     </section>
 </div>

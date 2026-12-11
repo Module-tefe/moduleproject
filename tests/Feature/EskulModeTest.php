@@ -478,4 +478,53 @@ class EskulModeTest extends TestCase
         $project->refresh();
         $this->assertSame('Module-tefe/obsidian-standar', $project->obsidian_github_repo);
     }
+
+    public function test_fresh_empty_project_with_accounts_renders_all_sentry_pages_cleanly(): void
+    {
+        $mentor = SentryUser::create([
+            'email' => 'damos@majastic.internal',
+            'password' => Hash::make('Adrigodri123'),
+            'avatar' => '🛡️',
+            'is_active' => true,
+        ]);
+
+        $project = SentryProject::create([
+            'name' => 'Projek Baru — Majastic Ecosystem',
+            'slug' => 'projek-baru-majastic',
+            'description' => 'Projek kosong siap dikonfigurasi oleh Mentor & Guru.',
+            'status' => 'ACTIVE',
+            'multi_division_mode' => true,
+            'github_repo' => 'Module-tefe/starter-core',
+            'protected_files' => \App\Services\SentryWorkspaceService::DEFAULT_PROTECTED_FILES,
+            'master_tables' => [],
+            'available_dev_roles' => \App\Services\SentryWorkspaceService::DEFAULT_DEV_ROLES,
+            'mentor_user_id' => $mentor->id,
+        ]);
+
+        SentryProjectMembership::create([
+            'project_id' => $project->id,
+            'user_id' => $mentor->id,
+            'division_id' => null,
+            'role' => 'MENTOR',
+            'can_verify_division' => true,
+            'is_active' => true,
+        ]);
+
+        app(\App\Services\SentryWorkspaceService::class)->createDefaultSprints($project);
+
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123')->assertRedirect(route('eskul.index'));
+
+        foreach ([
+            '/eskul',
+            '/eskul/use-cases',
+            '/eskul/obsidian',
+            '/eskul/guardrail',
+            '/eskul/sprint',
+            '/eskul/kelompok',
+            '/eskul/projects',
+            '/eskul/export-obsidian',
+        ] as $route) {
+            $this->get($route)->assertStatus(200);
+        }
+    }
 }
