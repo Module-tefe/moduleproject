@@ -95,7 +95,7 @@ ALGORITMA
     const langSamples = {
         php: {
             label: 'Hasil Terjemahan: PHP 8 (Laravel Ready)',
-            code: `<?php\nconst MIN_NILAI = 85;\nconst MAX_GAJI  = 3000000;\n\n$nama = "Fardan";\n$nilaiRata = 89.5;\n$gajiOrtu = 2500000;\n\nif ($nilaiRata >= MIN_NILAI && $gajiOrtu <= MAX_GAJI) {\n    $lolos = true;\n    echo "$nama => LOLOS BEASISWA";\n} else {\n    $lolos = false;\n    echo "$nama => BELUM MEMENUHI SYARAT";\n}`
+            code: `\x3C?php\nconst MIN_NILAI = 85;\nconst MAX_GAJI  = 3000000;\n\n$nama = "Fardan";\n$nilaiRata = 89.5;\n$gajiOrtu = 2500000;\n\nif ($nilaiRata >= MIN_NILAI && $gajiOrtu <= MAX_GAJI) {\n    $lolos = true;\n    echo "$nama => LOLOS BEASISWA";\n} else {\n    $lolos = false;\n    echo "$nama => BELUM MEMENUHI SYARAT";\n}`
         },
         python: {
             label: 'Hasil Terjemahan: Python 3',

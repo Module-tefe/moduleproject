@@ -148,7 +148,8 @@ class ExampleTest extends TestCase
             ->assertStatus(200)
             ->assertSee('DEKLARASI')
             ->assertSee('ALGORITMA')
-            ->assertSee('Python 3');
+            ->assertSee('Python 3')
+            ->assertSee('\x3C?php', false);
 
         $this->get('/belajar/kurikulum/algoritma/modularisasi-fungsi')
             ->assertStatus(200)
