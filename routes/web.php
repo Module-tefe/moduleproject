@@ -155,9 +155,5 @@ Route::prefix('eskul')->name('eskul.')->group(function () {
         Route::post('/accounts', [SentryController::class, 'storeAccount'])->name('accounts.store');
         Route::post('/accounts/{userId}/assign', [SentryController::class, 'assignAccountGroup'])->name('accounts.assign');
         Route::post('/accounts/{userId}/reset-password', [SentryController::class, 'resetAccountPassword'])->name('accounts.reset-password');
-
-        // Tab 7 (.internal Only): Tarik ke Obsidian (.md Export)
-        Route::get('/export-obsidian', [SentryController::class, 'exportObsidian'])->name('export-obsidian');
-        Route::get('/export-obsidian/download', [SentryController::class, 'downloadObsidianMarkdown'])->name('export-obsidian.download');
     });
 });

@@ -74,11 +74,6 @@
                 <h2 class="text-base font-bold text-slate-900">Evaluasi Bulanan &amp; Estafet — Progres per Divisi / Sub-Website</h2>
                 <p class="text-xs text-slate-500">Ringkasan kesiapan API Contract, penyelesaian task, verifikasi divisi, blocker, stale &gt;48 jam, dan Auto-Guardrail PR.</p>
             </div>
-            @if($isInternal)
-                <a href="{{ route('eskul.export-obsidian') }}" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white shadow-xs">
-                    Tarik Rapor ke Obsidian (.md) &rarr;
-                </a>
-            @endif
         </div>
 
         <div class="space-y-4">
@@ -193,12 +188,16 @@
                 </select>
                 <select name="event_type" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
                     <option value="ALL" {{ $historyTypeFilter === 'ALL' ? 'selected' : '' }}>Semua Aktivitas</option>
+                    <option value="TASK_CREATED" {{ $historyTypeFilter === 'TASK_CREATED' ? 'selected' : '' }}>Tugas Dibuat</option>
+                    <option value="STATUS_CHANGED" {{ $historyTypeFilter === 'STATUS_CHANGED' ? 'selected' : '' }}>Perubahan Status</option>
                     <option value="CONTRACT_UPDATED" {{ $historyTypeFilter === 'CONTRACT_UPDATED' ? 'selected' : '' }}>Update API Contract</option>
                     <option value="PR_DIV_VERIFIED" {{ $historyTypeFilter === 'PR_DIV_VERIFIED' ? 'selected' : '' }}>Verifikasi Divisi</option>
                     <option value="TASK_APPROVED" {{ $historyTypeFilter === 'TASK_APPROVED' ? 'selected' : '' }}>Disetujui Mentor (DONE)</option>
                     <option value="PR_SUBMITTED" {{ $historyTypeFilter === 'PR_SUBMITTED' ? 'selected' : '' }}>Pengajuan PR &amp; Guardrail</option>
                     <option value="TASK_BLOCKED" {{ $historyTypeFilter === 'TASK_BLOCKED' ? 'selected' : '' }}>Kendala (BLOCKED)</option>
                     <option value="MEMBER_ONBOARDED" {{ $historyTypeFilter === 'MEMBER_ONBOARDED' ? 'selected' : '' }}>Onboarding Anggota</option>
+                    <option value="SPRINT_MARKED" {{ $historyTypeFilter === 'SPRINT_MARKED' ? 'selected' : '' }}>Tanda Sprint Mentor</option>
+                    <option value="PROJECT_CREATED" {{ $historyTypeFilter === 'PROJECT_CREATED' ? 'selected' : '' }}>Inisiasi Projek</option>
                 </select>
             </form>
         </div>

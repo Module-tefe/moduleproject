@@ -35,7 +35,6 @@ class EskulModeTest extends TestCase
             '/eskul/sprint',
             '/eskul/kelompok',
             '/eskul/projects',
-            '/eskul/export-obsidian',
         ];
 
         foreach ($protectedRoutes as $route) {
@@ -65,7 +64,6 @@ class EskulModeTest extends TestCase
             '/eskul/sprint' => 'Sprint & Histori',
             '/eskul/kelompok' => 'Tim & Projek',
             '/eskul/projects' => 'Kelola Semua Projek',
-            '/eskul/export-obsidian' => 'Tarik ke Obsidian',
         ];
 
         foreach ($pages as $route => $expectedText) {
@@ -281,7 +279,7 @@ class EskulModeTest extends TestCase
         ])->assertSessionHas('sentry_error');
         $this->post('/eskul/logout');
 
-        // Mentor (.internal) approve DONE dan export Obsidian Markdown
+        // Mentor (.internal) approve DONE dan fitur Tarik ke Obsidian telah dihapus (404)
         $this->loginAs('damos@majastic.internal', 'Adrigodri123');
         $this->post("/eskul/tasks/{$sub1Task->id}/status", [
             'status' => 'DONE',
@@ -292,13 +290,8 @@ class EskulModeTest extends TestCase
             'status' => 'DONE',
         ]);
 
-        $exportRes = $this->get('/eskul/export-obsidian');
-        $exportRes->assertStatus(200);
-        $exportRes->assertSee('/api/v1/sso/verify');
-
-        $downloadRes = $this->get('/eskul/export-obsidian/download');
-        $downloadRes->assertStatus(200);
-        $this->assertStringContainsString('attachment;', (string) $downloadRes->headers->get('Content-Disposition'));
+        $this->get('/eskul/export-obsidian')->assertStatus(404);
+        $this->get('/eskul/export-obsidian/download')->assertStatus(404);
     }
 
     public function test_unified_sso_login_from_portal_belajar_auto_authenticates_majastic_sentry_and_persists_cache_cookie(): void
@@ -522,7 +515,6 @@ class EskulModeTest extends TestCase
             '/eskul/sprint',
             '/eskul/kelompok',
             '/eskul/projects',
-            '/eskul/export-obsidian',
         ] as $route) {
             $this->get($route)->assertStatus(200);
         }

@@ -12,7 +12,6 @@ use App\Models\SentryTask;
 use App\Models\SentryUseCase;
 use App\Models\SentryUser;
 use App\Services\GuardrailService;
-use App\Services\ObsidianExportService;
 use App\Services\ObsidianVaultService;
 use App\Services\SentryWorkspaceService;
 use Illuminate\Http\Request;
@@ -26,7 +25,6 @@ class SentryController extends Controller
         protected SentryWorkspaceService $workspace,
         protected GuardrailService $guardrail,
         protected ObsidianVaultService $vault,
-        protected ObsidianExportService $exporter,
     ) {}
 
     protected function ctxUser(Request $request): SentryUser
@@ -1820,35 +1818,5 @@ class SentryController extends Controller
         $targetUser->save();
 
         return back()->with('sentry_success', "Password untuk {$targetUser->email} berhasil direset.");
-    }
-
-    // =========================================================
-    // TAB 7 (.internal Only): TARIK KE OBSIDIAN
-    // =========================================================
-
-    public function exportObsidian(Request $request)
-    {
-        $user = $this->requireInternal($request);
-        $project = $this->ctxProject($request);
-        $markdown = $this->exporter->generateProjectMarkdown($project, $this->workspace);
-
-        return view('sentry.obsidian_export', [
-            'project' => $project,
-            'currentUser' => $user,
-            'markdown' => $markdown,
-        ]);
-    }
-
-    public function downloadObsidianMarkdown(Request $request)
-    {
-        $this->requireInternal($request);
-        $project = $this->ctxProject($request);
-        $markdown = $this->exporter->generateProjectMarkdown($project, $this->workspace);
-        $filename = Str::slug($project->name) . '-Rekap-' . now()->format('Y-m-d') . '.md';
-
-        return response($markdown, 200, [
-            'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
     }
 }

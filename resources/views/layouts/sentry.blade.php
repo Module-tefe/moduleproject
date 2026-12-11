@@ -137,12 +137,6 @@
                             <a href="{{ route('eskul.kelompok') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.kelompok*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
                                 Tim &amp; Projek
                             </a>
-                            @if($isInternal)
-                                <a href="{{ route('eskul.export-obsidian') }}" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.export-obsidian*') ? 'bg-purple-600 text-white shadow-sm' : 'text-purple-700 hover:text-purple-900 hover:bg-purple-50' }}">
-                                    <span>Tarik ke Obsidian</span>
-                                    <span class="text-[9px] {{ request()->routeIs('eskul.export-obsidian*') ? 'bg-purple-700/60 text-purple-100' : 'bg-purple-100 text-purple-700' }} px-1 rounded font-mono">.internal</span>
-                                </a>
-                            @endif
                         </nav>
                     @endif
 
@@ -213,9 +207,6 @@
                             <a href="{{ route('eskul.sprint') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.sprint*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Sprint &amp; Histori</a>
                             <a href="{{ route('eskul.guardrail') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.guardrail*') ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}">Guardrail PR</a>
                             <a href="{{ route('eskul.kelompok') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.kelompok*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Tim &amp; Projek</a>
-                            @if($isInternal)
-                                <a href="{{ route('eskul.export-obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.export-obsidian*') ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-800' }}">Tarik ke Obsidian</a>
-                            @endif
                         </div>
                     </div>
                 @endif

@@ -30,9 +30,6 @@
                     ↻ Sync dari GitHub
                 </a>
                 @if($isInternal)
-                    <a href="{{ route('eskul.export-obsidian') }}" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 border border-purple-200 text-purple-700 hover:bg-purple-100">
-                        Tarik Rekap .md &rarr;
-                    </a>
                     <button type="button" onclick="document.getElementById('vaultConfigBox').classList.toggle('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">
                         Atur Repo GitHub Vault
                     </button>
