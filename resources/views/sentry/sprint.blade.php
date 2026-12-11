@@ -11,7 +11,7 @@
         <div>
             <h1 class="text-lg font-bold text-slate-900 tracking-tight">Sprint Mingguan, Evaluasi Bulanan &amp; Histori Progres</h1>
             <p class="text-xs text-slate-500 mt-1">
-                Jadwal sprint dikendalikan Mentor (<code class="font-mono">.internal</code>) — minimal <strong>2 Sprint Online</strong> dan maksimal <strong>1 Sprint Offline Akhir Bulan</strong>.
+                Jadwal sprint dikendalikan Mentor / Guru (<code class="font-mono">.internal</code> / <code class="font-mono">.smk</code>) — minimal <strong>2 Sprint Online</strong> dan maksimal <strong>1 Sprint Offline Akhir Bulan</strong>.
             </p>
         </div>
 
@@ -246,12 +246,12 @@
 </div>
 
 @if($isInternal)
-    <div id="sprintMarkModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <form id="sprintMarkForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5">
+    <div id="sprintMarkModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <form id="sprintMarkForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
             @csrf
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-sm text-slate-900">Atur Tanda Sprint (<span id="sprintModalTitle"></span>)</h3>
-                <button type="button" onclick="document.getElementById('sprintMarkModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                <button type="button" onclick="closeSentryModal('sprintMarkModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <div>
@@ -279,7 +279,7 @@
                 <textarea name="mentor_note" id="sprintNoteInput" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
             </div>
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="document.getElementById('sprintMarkModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+                <button type="button" onclick="closeSentryModal('sprintMarkModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Simpan Tanda</button>
             </div>
         </form>
@@ -297,7 +297,7 @@
         document.getElementById('sprintStatusInput').value = sprint.status || 'PLANNED';
         document.getElementById('sprintDateInput').value = sprint.date_label || '';
         document.getElementById('sprintNoteInput').value = sprint.mentor_note || '';
-        document.getElementById('sprintMarkModal').classList.remove('hidden');
+        openSentryModal('sprintMarkModal');
     }
 </script>
 @endpush

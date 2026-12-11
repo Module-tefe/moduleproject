@@ -25,12 +25,17 @@
                 <label class="block text-xs font-bold text-slate-800">Pilih Role Dev di Proyek Ini *</label>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     @foreach($devRoles as $r)
-                        <label class="relative flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 hover:border-slate-900 cursor-pointer bg-slate-50/50">
-                            <input type="radio" name="role" value="{{ $r }}" required class="mt-0.5 text-slate-900 focus:ring-slate-900">
-                            <div>
-                                <div class="font-mono text-xs font-bold text-slate-900">{{ $r }}</div>
-                                <div class="text-[11px] text-slate-500 mt-0.5">
-                                    Penanda spesialisasi tugas &amp; kolaborasi tim pada proyek ini.
+                        <label class="relative cursor-pointer block">
+                            <input type="radio" name="role" value="{{ $r }}" required class="peer sr-only">
+                            <div class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 transition-all hover:border-slate-400 peer-checked:border-slate-900 peer-checked:bg-indigo-50/50 peer-checked:ring-2 peer-checked:ring-slate-900/15 peer-checked:[&_.role-dot]:opacity-100 peer-checked:[&_.role-ring]:border-slate-900">
+                                <span class="role-ring mt-0.5 w-4 h-4 rounded-full border-2 border-slate-300 flex items-center justify-center shrink-0">
+                                    <span class="role-dot w-2 h-2 rounded-full bg-slate-900 opacity-0 transition-opacity"></span>
+                                </span>
+                                <div>
+                                    <div class="font-mono text-xs font-bold text-slate-900">{{ $r }}</div>
+                                    <div class="text-[11px] text-slate-500 mt-0.5">
+                                        Penanda spesialisasi tugas &amp; kolaborasi tim pada proyek ini.
+                                    </div>
                                 </div>
                             </div>
                         </label>
@@ -55,8 +60,8 @@
                 </div>
             </div>
 
-            <div class="pt-2 flex items-center justify-between gap-3">
-                <span class="text-[11px] text-slate-400">Penempatan divisi diatur oleh Mentor (<code class="font-mono">.internal</code>).</span>
+            <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span class="text-[11px] text-slate-400">Penempatan divisi diatur oleh Mentor / Guru (<code class="font-mono">.internal</code> / <code class="font-mono">.smk</code>).</span>
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm cursor-pointer">
                     Simpan Role &amp; Masuk Proyek &rarr;
                 </button>

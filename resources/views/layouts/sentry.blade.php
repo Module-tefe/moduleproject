@@ -131,6 +131,9 @@
                             <a href="{{ route('eskul.sprint') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.sprint*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
                                 Sprint &amp; Histori
                             </a>
+                            <a href="{{ route('eskul.guardrail') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.guardrail*') ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
+                                Guardrail PR
+                            </a>
                             <a href="{{ route('eskul.kelompok') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.kelompok*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
                                 Tim &amp; Projek
                             </a>
@@ -177,7 +180,7 @@
                                     </div>
                                 </div>
 
-                                <button type="button" onclick="document.getElementById('changeOwnPasswordModal').classList.remove('hidden'); toggleMenu('userMenu');" class="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 font-medium cursor-pointer">
+                                <button type="button" onclick="openSentryModal('changeOwnPasswordModal'); toggleMenu('userMenu');" class="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 font-medium cursor-pointer">
                                     Ubah Password Akun
                                 </button>
 
@@ -208,9 +211,10 @@
                             <a href="{{ route('eskul.use-cases') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.use-cases') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Master Data &amp; API Contract</a>
                             <a href="{{ route('eskul.obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.obsidian*') ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700' }}">Vault Obsidian</a>
                             <a href="{{ route('eskul.sprint') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.sprint*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Sprint &amp; Histori</a>
+                            <a href="{{ route('eskul.guardrail') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.guardrail*') ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}">Guardrail PR</a>
                             <a href="{{ route('eskul.kelompok') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.kelompok*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Tim &amp; Projek</a>
                             @if($isInternal)
-                                <a href="{{ route('eskul.export-obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-100 text-purple-800">Tarik ke Obsidian</a>
+                                <a href="{{ route('eskul.export-obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.export-obsidian*') ? 'bg-purple-600 text-white' : 'bg-purple-100 text-purple-800' }}">Tarik ke Obsidian</a>
                             @endif
                         </div>
                     </div>
@@ -225,7 +229,7 @@
             <div class="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div>
                     <span class="font-bold">Menunggu Penempatan Divisi:</span>
-                    <span>Role kamu sudah tercatat sebagai <code class="font-mono font-bold">{{ $activeMem->role }}</code>. Hubungi Mentor (<code>.internal</code>) untuk ditempatkan ke salah satu Divisi agar dapat mengerjakan task &amp; PR.</span>
+                    <span>Role kamu sudah tercatat sebagai <code class="font-mono font-bold">{{ $activeMem->role }}</code>. Hubungi Mentor / Guru (<code class="font-mono">.internal</code> / <code class="font-mono">.smk</code>) untuk ditempatkan ke salah satu Divisi agar dapat mengerjakan task &amp; PR.</span>
                 </div>
                 <a href="{{ route('eskul.obsidian') }}" class="px-3 py-1 rounded-lg bg-amber-900 text-white font-semibold shrink-0 text-[11px]">Baca Vault Obsidian &rarr;</a>
             </div>
@@ -263,12 +267,12 @@
 
     @if($authUser)
         <!-- MODAL UBAH PASSWORD SENDIRI -->
-        <div id="changeOwnPasswordModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <form action="{{ route('eskul.password.update') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5">
+        <div id="changeOwnPasswordModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+            <form action="{{ route('eskul.password.update') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
                 @csrf
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="font-bold text-sm text-slate-900">Ubah Password Akun ({{ $authUser->displayName() }})</h3>
-                    <button type="button" onclick="document.getElementById('changeOwnPasswordModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                    <button type="button" onclick="closeSentryModal('changeOwnPasswordModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Password Saat Ini *</label>
@@ -283,8 +287,8 @@
                     <input type="password" name="new_password_confirmation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required minlength="6">
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="document.getElementById('changeOwnPasswordModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
-                    <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white">Simpan Password</button>
+                    <button type="button" onclick="closeSentryModal('changeOwnPasswordModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Simpan Password</button>
                 </div>
             </form>
         </div>
@@ -306,6 +310,20 @@
     @endif
 
     <script>
+        function openSentryModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeSentryModal(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
         function toggleMenu(id) {
             const target = document.getElementById(id);
             if (!target) return;
@@ -326,6 +344,18 @@
             }
             if (um && !um.contains(e.target) && !e.target.closest('button[onclick*="userMenu"]')) {
                 um.classList.add('hidden');
+            }
+
+            if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-sentry-modal')) {
+                closeSentryModal(e.target.id);
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('[data-sentry-modal]:not(.hidden)').forEach(function (modal) {
+                    closeSentryModal(modal.id);
+                });
             }
         });
     </script>

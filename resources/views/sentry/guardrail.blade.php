@@ -22,7 +22,7 @@
             </div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">Aturan Auto-Guardrail Integritas PR</h1>
             <p class="text-xs text-slate-600 max-w-3xl leading-relaxed">
-                Pemeriksaan Guardrail berjalan otomatis saat siswa menekan <strong>Setor PR</strong> di Papan Tugas. Di halaman pengaturan ini Mentor (<code class="font-mono">.internal</code>) mengelola file fondasi global &amp; penyesuaian per divisi.
+                Pemeriksaan Guardrail berjalan otomatis saat siswa menekan <strong>Setor PR</strong> di Papan Tugas. Di halaman pengaturan ini Mentor / Guru (<code class="font-mono">.internal</code> / <code class="font-mono">.smk</code>) mengelola file fondasi global &amp; pengecualian per divisi.
             </p>
         </div>
         <div class="shrink-0 flex flex-col items-start lg:items-end gap-1.5">

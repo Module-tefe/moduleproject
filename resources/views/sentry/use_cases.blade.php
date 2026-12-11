@@ -424,7 +424,7 @@
 
 {{-- MODAL: TAMBAH USE CASE (.internal) --}}
 @if ($isInternal)
-<div id="modal-use-case" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+<div id="modal-use-case" data-sentry-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900">Tambah Use Case untuk Divisi</h3>
@@ -474,7 +474,7 @@
 @endif
 
 {{-- MODAL: BUAT API CONTRACT BARU --}}
-<div id="modal-add-contract" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+<div id="modal-add-contract" data-sentry-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
             <h3 class="text-sm font-bold text-slate-900">Buat API Contract (<span id="add-contract-group-label" class="text-indigo-700"></span>)</h3>
@@ -568,7 +568,7 @@
 </div>
 
 {{-- MODAL: EDIT API CONTRACT --}}
-<div id="modal-edit-contract" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+<div id="modal-edit-contract" data-sentry-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
             <h3 class="text-sm font-bold text-slate-900">Edit API Contract (<span id="edit-contract-group-label" class="text-indigo-700"></span>)</h3>
@@ -719,13 +719,22 @@
 
     function copyDummyJson(btn) {
         const txt = btn.dataset.json || '{}';
+        const markDone = () => {
+            const old = btn.textContent;
+            btn.textContent = 'JSON Tersalin ✓';
+            setTimeout(() => { btn.textContent = old; }, 1600);
+        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(txt).then(() => {
-                const old = btn.textContent;
-                btn.textContent = 'JSON Tersalin ✓';
-                setTimeout(() => { btn.textContent = old; }, 1600);
-            });
+            navigator.clipboard.writeText(txt).then(markDone).catch(() => {});
+            return;
         }
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); markDone(); } finally { ta.remove(); }
     }
 </script>
 @endsection

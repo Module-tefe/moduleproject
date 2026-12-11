@@ -84,17 +84,28 @@
                     @endif
                 @endforeach
             </select>
+
+            @if($onlyMine || $groupFilter !== 'ALL' || $roleFilter !== 'ALL' || $typeFilter !== 'ALL' || $useCaseFilter !== 'ALL' || $userFilter !== 'ALL')
+                <a href="{{ route('eskul.index') }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors">
+                    <span>&times;</span>
+                    <span>Reset Filter</span>
+                </a>
+            @endif
         </form>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a href="{{ route('eskul.obsidian') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition-colors">
                 <span>Buka Vault Obsidian</span>
             </a>
 
             @if($canAddAnyTask)
-                <button type="button" onclick="openModal('addTaskModal')" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors cursor-pointer">
+                <button type="button" onclick="openSentryModal('addTaskModal')" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition-colors cursor-pointer">
                     <span>+ Tambah Tugas</span>
                 </button>
+            @elseif(!$isInternal)
+                <span class="px-3 py-1.5 rounded-xl text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                    Menunggu Penempatan Divisi untuk Tambah Tugas
+                </span>
             @endif
         </div>
     </div>
@@ -215,9 +226,9 @@
                                         </a>
                                         @if(!empty($task->integrity_check))
                                             @php $st = $task->integrity_check['status'] ?? 'PASSED'; @endphp
-                                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded {{ $st === 'PASSED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($st === 'WARNING' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200') }}">
+                                            <a href="{{ route('eskul.guardrail', ['group' => $div?->id ?? 'ALL']) }}" class="text-[10px] font-semibold px-1.5 py-0.5 rounded hover:opacity-85 transition {{ $st === 'PASSED' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($st === 'WARNING' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200') }}" title="Lihat detail inspeksi di Guardrail PR">
                                                 {{ $st === 'PASSED' ? 'Guardrail PASSED' : ($st === 'WARNING' ? 'AI-Diff Alert!' : 'Guardrail FAILED') }}
-                                            </span>
+                                            </a>
                                         @endif
                                     </div>
 
@@ -259,11 +270,12 @@
                                             </button>
                                         </form>
                                     @elseif($task->status === 'IN_PROGRESS')
-                                        <button type="button" onclick="openBlockerModal('{{ $task->id }}', '{{ addslashes($task->title) }}')" class="px-2 py-1 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg cursor-pointer">
+                                        <button type="button" data-task-id="{{ $task->id }}" data-task-title="{{ $task->title }}" onclick="openBlockerModal(this)" class="px-2 py-1 text-[10px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg cursor-pointer">
                                             Blocked
                                         </button>
-                                        <button type="button" onclick="openSubmitPrModal('{{ $task->id }}', '{{ addslashes($task->title) }}')" class="px-2 py-1 text-[10px] font-semibold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer">
-                                            Setor PR
+                                        @php $hasFailedPr = ($task->integrity_check['status'] ?? '') === 'FAILED'; @endphp
+                                        <button type="button" data-task-id="{{ $task->id }}" data-task-title="{{ $task->title }}" data-pr-url="{{ $task->github_pr_url ?? '' }}" data-pr-summary="{{ $task->pr_summary ?? '' }}" onclick="openSubmitPrModal(this)" class="px-2 py-1 text-[10px] font-semibold {{ $hasFailedPr ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-500 hover:bg-amber-600' }} text-white rounded-lg cursor-pointer">
+                                            {{ $hasFailedPr ? 'Setor Ulang PR' : 'Setor PR' }}
                                         </button>
                                     @elseif($task->status === 'BLOCKED')
                                         <form action="{{ route('eskul.tasks.status', $task->id) }}" method="POST">
@@ -326,37 +338,37 @@
 </div>
 
 <!-- MODAL: SETOR PULL REQUEST + AUTO-GUARDRAIL -->
-<div id="submitPrModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <form id="submitPrForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4">
+<div id="submitPrModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+    <form id="submitPrForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-4 max-h-[90vh] overflow-y-auto">
         @csrf
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 class="font-bold text-sm text-slate-900">Setor Pull Request ke Review Mentor</h3>
-            <button type="button" onclick="closeModal('submitPrModal')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+            <button type="button" onclick="closeSentryModal('submitPrModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
         </div>
         <p class="text-xs text-slate-600" id="submitPrTitle"></p>
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Link PR GitHub atau Nomor PR *</label>
-            <input type="text" name="github_pr_url" placeholder="Contoh: #21 atau https://github.com/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
-            <p class="text-[11px] text-slate-400 mt-1">Auto-Guardrail memeriksa file fondasi &amp; file sensitif (<code class="font-mono">.env</code>, <code class="font-mono">vendor/</code>).</p>
+            <input type="text" id="submitPrUrlInput" name="github_pr_url" placeholder="Contoh: #21 atau https://github.com/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
+            <p class="text-[11px] text-slate-400 mt-1">Wajib dari repo resmi projek (<code class="font-mono text-slate-600">{{ $project->github_repo }}</code>). Auto-Guardrail memeriksa file fondasi &amp; sensitif.</p>
         </div>
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Ringkasan Perubahan &amp; Uji</label>
-            <textarea name="pr_summary" rows="2" placeholder="File/route apa yang diubah dan sudah dites dengan skenario apa?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+            <textarea id="submitPrSummaryInput" name="pr_summary" rows="2" placeholder="File/route apa yang diubah dan sudah dites dengan skenario apa?" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal('submitPrModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+            <button type="button" onclick="closeSentryModal('submitPrModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
             <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Cek Auto-Guardrail &amp; Setor</button>
         </div>
     </form>
 </div>
 
 <!-- MODAL: LAPOR KENDALA / BLOCKED -->
-<div id="blockerModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <form id="blockerForm" method="POST" class="bg-white rounded-2xl border border-rose-200 shadow-xl w-full max-w-md p-5 space-y-4">
+<div id="blockerModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+    <form id="blockerForm" method="POST" class="bg-white rounded-2xl border border-rose-200 shadow-xl w-full max-w-md p-5 space-y-4 max-h-[90vh] overflow-y-auto">
         @csrf
         <div class="flex items-center justify-between border-b border-rose-100 pb-3">
             <h3 class="font-bold text-sm text-rose-700">Laporkan Kendala (Blocked)</h3>
-            <button type="button" onclick="closeModal('blockerModal')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+            <button type="button" onclick="closeSentryModal('blockerModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
         </div>
         <p class="text-xs text-slate-600" id="blockerTitle"></p>
         <div>
@@ -364,7 +376,7 @@
             <textarea name="blocker_note" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" placeholder="Jelaskan kendala atau pesan error..." required minlength="5"></textarea>
         </div>
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal('blockerModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+            <button type="button" onclick="closeSentryModal('blockerModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
             <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 text-white cursor-pointer">Tandai Blocked</button>
         </div>
     </form>
@@ -372,39 +384,48 @@
 
 <!-- MODAL: TAMBAH TUGAS -->
 @if($canAddAnyTask)
-<div id="addTaskModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="addTaskModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
     <form action="{{ route('eskul.tasks.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
         @csrf
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 class="font-bold text-sm text-slate-900">Tambah Tugas Baru</h3>
-            <button type="button" onclick="closeModal('addTaskModal')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+            <button type="button" onclick="closeSentryModal('addTaskModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Cakupan Tugas</label>
-                <select name="scope" id="taskScopeSelect" onchange="toggleGroupField()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
-                    @if($isInternal && $divisions->isNotEmpty())
-                        <option value="ALL_GROUPS">Standar (Semua Divisi)</option>
-                    @endif
-                    <option value="SINGLE_GROUP" selected>Khusus Divisi / Tugas Projek</option>
-                </select>
-            </div>
-            @if($divisions->isNotEmpty())
-                <div id="taskGroupWrapper">
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Target Divisi</label>
-                    <select name="group_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
-                        @foreach($divisions as $div)
-                            @if($isInternal || ($membership && (int) $membership->division_id === (int) $div->id))
-                                <option value="{{ $div->id }}" {{ ((string) $groupFilter === (string) $div->id || (int) ($membership?->division_id) === (int) $div->id) ? 'selected' : '' }}>
-                                    {{ $div->code }} — {{ $div->name }}
-                                </option>
-                            @endif
-                        @endforeach
+        @if($isInternal)
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Cakupan Tugas</label>
+                    <select name="scope" id="taskScopeSelect" onchange="toggleGroupField()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold">
+                        @if($divisions->isNotEmpty())
+                            <option value="ALL_GROUPS">Standar (Semua Divisi)</option>
+                        @endif
+                        <option value="SINGLE_GROUP" selected>Khusus Divisi / Tugas Projek</option>
                     </select>
                 </div>
+                @if($divisions->isNotEmpty())
+                    <div id="taskGroupWrapper">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Target Divisi</label>
+                        <select name="group_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+                            @foreach($divisions as $div)
+                                <option value="{{ $div->id }}" {{ ((string) $groupFilter === (string) $div->id) ? 'selected' : '' }}>
+                                    {{ $div->code }} — {{ $div->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+            </div>
+        @else
+            <input type="hidden" name="scope" value="SINGLE_GROUP">
+            <input type="hidden" name="group_id" value="{{ $membership?->division_id }}">
+            @if($membership?->division)
+                <div class="text-[11px] bg-slate-50 border border-slate-200 text-slate-700 px-3 py-2 rounded-xl flex items-center justify-between">
+                    <span>Target Divisi Otomatis:</span>
+                    <strong class="font-mono">{{ $membership->division->code }} — {{ $membership->division->name }}</strong>
+                </div>
             @endif
-        </div>
+        @endif
 
         <div class="grid grid-cols-2 gap-3">
             <div>
@@ -478,7 +499,7 @@
         </div>
 
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal('addTaskModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+            <button type="button" onclick="closeSentryModal('addTaskModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
             <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Simpan Tugas</button>
         </div>
     </form>
@@ -488,21 +509,19 @@
 
 @push('scripts')
 <script>
-    function openModal(id) {
-        document.getElementById(id)?.classList.remove('hidden');
-    }
-    function closeModal(id) {
-        document.getElementById(id)?.classList.add('hidden');
-    }
-    function openSubmitPrModal(taskId, title) {
+    function openSubmitPrModal(btn) {
+        const taskId = btn.dataset.taskId;
         document.getElementById('submitPrForm').action = `/eskul/tasks/${taskId}/submit-pr`;
-        document.getElementById('submitPrTitle').textContent = title;
-        openModal('submitPrModal');
+        document.getElementById('submitPrTitle').textContent = btn.dataset.taskTitle || '';
+        document.getElementById('submitPrUrlInput').value = btn.dataset.prUrl || '';
+        document.getElementById('submitPrSummaryInput').value = btn.dataset.prSummary || '';
+        openSentryModal('submitPrModal');
     }
-    function openBlockerModal(taskId, title) {
+    function openBlockerModal(btn) {
+        const taskId = btn.dataset.taskId;
         document.getElementById('blockerForm').action = `/eskul/tasks/${taskId}/blocker`;
-        document.getElementById('blockerTitle').textContent = title;
-        openModal('blockerModal');
+        document.getElementById('blockerTitle').textContent = btn.dataset.taskTitle || '';
+        openSentryModal('blockerModal');
     }
     function toggleGroupField() {
         const el = document.getElementById('taskScopeSelect');

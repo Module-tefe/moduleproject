@@ -14,7 +14,7 @@
                 Buat projek baru per batch/angkatan, tentukan Mentor penanggung jawab (boleh sama antar projek), dan isolasi tim <code class="font-mono">.tefa</code> di tiap projek.
             </p>
         </div>
-        <button type="button" onclick="document.getElementById('newProjectModal').classList.remove('hidden')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 cursor-pointer shadow-xs">
+        <button type="button" onclick="openSentryModal('newProjectModal')" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 cursor-pointer shadow-xs">
             + Buat Projek Baru
         </button>
     </div>
@@ -46,7 +46,7 @@
                         <span class="font-mono text-slate-400">({{ $proj->mentor?->email ?? '-' }})</span>
                     </div>
 
-                    <div class="grid grid-cols-4 gap-2 pt-1 text-center text-[11px]">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center text-[11px]">
                         <div class="p-2 rounded-xl bg-slate-50 border border-slate-100">
                             <div class="font-mono font-bold text-slate-900">{{ $proj->divisions_count }}</div>
                             <div class="text-[10px] text-slate-500">Divisi</div>
@@ -81,12 +81,12 @@
 </div>
 
 <!-- MODAL BUAT PROJEK BARU -->
-<div id="newProjectModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+<div id="newProjectModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
     <form action="{{ route('eskul.projects.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg p-6 space-y-3.5 max-h-[90vh] overflow-y-auto">
         @csrf
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h3 class="font-bold text-sm text-slate-900">Buat Projek Baru (Skala Multi-Projek)</h3>
-            <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+            <button type="button" onclick="closeSentryModal('newProjectModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
         </div>
 
         <div>
@@ -140,7 +140,7 @@
         </label>
 
         <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="document.getElementById('newProjectModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+            <button type="button" onclick="closeSentryModal('newProjectModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
             <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Buat &amp; Masuk Projek</button>
         </div>
     </form>

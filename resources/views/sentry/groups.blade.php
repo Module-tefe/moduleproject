@@ -11,7 +11,7 @@
         <div>
             <h1 class="text-lg font-bold text-slate-900 tracking-tight">Tim, Divisi Sub-Website &amp; Pengaturan Projek</h1>
             <p class="text-xs text-slate-500 mt-1">
-                Hanya akun <code class="font-mono">.internal</code> (Mentor) yang dapat mengatur projek, divisi, pilihan role dev onboarding, dan penempatan akun <code class="font-mono">.tefa</code>.
+                Hanya akun <code class="font-mono">.internal</code> / <code class="font-mono">.smk</code> (Mentor / Guru) yang dapat mengatur projek, divisi, pilihan role dev onboarding, dan penempatan akun <code class="font-mono">.tefa</code>.
             </p>
         </div>
 
@@ -20,10 +20,10 @@
                 <a href="{{ route('eskul.projects.index') }}" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100">
                     Semua Projek &rarr;
                 </a>
-                <button type="button" onclick="document.getElementById('addGroupModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
+                <button type="button" onclick="openSentryModal('addGroupModal')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 cursor-pointer">
                     + Buat Divisi / Sub-Web
                 </button>
-                <button type="button" onclick="document.getElementById('addAccountModal').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs cursor-pointer">
+                <button type="button" onclick="openSentryModal('addAccountModal')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs cursor-pointer">
                     + Rekrut / Tautkan Akun
                 </button>
             </div>
@@ -42,7 +42,7 @@
                     <p class="text-xs text-slate-600">{{ $project->description }}</p>
                 </div>
                 @if($isInternal)
-                    <button type="button" onclick="document.getElementById('editProjectModal').classList.remove('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 shrink-0 cursor-pointer">
+                    <button type="button" onclick="openSentryModal('editProjectModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 shrink-0 cursor-pointer">
                         Edit Projek
                     </button>
                 @endif
@@ -132,17 +132,31 @@
                             </span>
                         </div>
 
-                        @if($isInternal && $divisions->isNotEmpty())
-                            <form action="{{ route('eskul.accounts.assign', $um->user->id) }}" method="POST" class="flex items-center gap-1.5 pt-2 border-t border-slate-100">
+                        @if($isInternal)
+                            <form action="{{ route('eskul.accounts.assign', $um->user->id) }}" method="POST" class="space-y-1.5 pt-2 border-t border-slate-100">
                                 @csrf
-                                <select name="group_id" class="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-[10px]">
-                                    <option value="">-- Pilih Divisi --</option>
-                                    @foreach($divisions as $dOpt)
-                                        <option value="{{ $dOpt->id }}">{{ $dOpt->code }} — {{ $dOpt->name }}</option>
-                                    @endforeach
-                                </select>
-                                <input type="hidden" name="role" value="{{ $um->role }}">
-                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold cursor-pointer">Tempatkan</button>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($divisions->isNotEmpty())
+                                        <select name="group_id" class="flex-1 min-w-[120px] rounded-lg border border-slate-300 px-2 py-1 text-[10px]">
+                                            <option value="">-- Pilih Divisi --</option>
+                                            @foreach($divisions as $dOpt)
+                                                <option value="{{ $dOpt->id }}">{{ $dOpt->code }} — {{ $dOpt->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    @endif
+                                    <select name="role" class="rounded-lg border border-slate-300 px-2 py-1 text-[10px] font-mono">
+                                        <option value="">{{ $um->role ? '(Reset Onboarding)' : '-- Role --' }}</option>
+                                        @foreach($devRoles as $dr)
+                                            <option value="{{ $dr }}" {{ $um->role === $dr ? 'selected' : '' }}>{{ $dr }}</option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold cursor-pointer">Simpan</button>
+                                </div>
+                                <div class="flex justify-end">
+                                    <button type="button" data-user-id="{{ $um->user->id }}" data-user-email="{{ $um->user->email }}" onclick="openResetPwdModal(this)" class="text-[10px] text-indigo-600 hover:underline font-semibold cursor-pointer">
+                                        Reset Password
+                                    </button>
+                                </div>
                             </form>
                         @endif
                     </div>
@@ -152,7 +166,7 @@
     @endif
 
     <!-- KARTU DIVISI & ANGGOTA -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         @foreach($divisions as $div)
             @php
                 $divMembers = $membersByDivision[$div->id] ?? collect();
@@ -207,8 +221,8 @@
                                 @if($isInternal && $u->isTefa())
                                     <form action="{{ route('eskul.accounts.assign', $u->id) }}" method="POST" class="space-y-1.5 pt-1.5 border-t border-slate-100">
                                         @csrf
-                                        <div class="flex items-center gap-1">
-                                            <select name="group_id" class="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px]">
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <select name="group_id" class="flex-1 min-w-[90px] rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1 text-[10px]">
                                                 <option value="">Tanpa Divisi</option>
                                                 @foreach($divisions as $dOpt)
                                                     <option value="{{ $dOpt->id }}" {{ (int) $m->division_id === (int) $dOpt->id ? 'selected' : '' }}>{{ $dOpt->code }}</option>
@@ -227,7 +241,7 @@
                                                 <input type="checkbox" name="can_verify_division" value="1" {{ $m->can_verify_division ? 'checked' : '' }} class="rounded border-slate-300">
                                                 <span>Izinkan Verifikasi PR Divisi</span>
                                             </label>
-                                            <button type="button" onclick="openResetPwdModal('{{ $u->id }}', '{{ addslashes($u->email) }}')" class="text-indigo-600 hover:underline font-semibold cursor-pointer">
+                                            <button type="button" data-user-id="{{ $u->id }}" data-user-email="{{ $u->email }}" onclick="openResetPwdModal(this)" class="text-indigo-600 hover:underline font-semibold cursor-pointer">
                                                 Reset Password
                                             </button>
                                         </div>
@@ -257,13 +271,13 @@
 
 @if($isInternal)
     <!-- MODAL EDIT PROJECT -->
-    <div id="editProjectModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <form action="{{ route('eskul.project.update') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5">
+    <div id="editProjectModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <form action="{{ route('eskul.project.update') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
             @csrf
             @method('PUT')
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-sm text-slate-900">Pengaturan Projek</h3>
-                <button type="button" onclick="document.getElementById('editProjectModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                <button type="button" onclick="closeSentryModal('editProjectModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Projek</label>
@@ -283,7 +297,7 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mentor PJ (.internal)</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Mentor PJ (.internal / .smk)</label>
                     <select name="mentor_user_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
                         @foreach($internalUsers as $iu)
                             <option value="{{ $iu->id }}" {{ (int) $project->mentor_user_id === (int) $iu->id ? 'selected' : '' }}>{{ $iu->displayName() }}</option>
@@ -300,19 +314,19 @@
                 <input type="text" name="obsidian_github_repo" value="{{ $project->obsidian_github_repo }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
             </div>
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="document.getElementById('editProjectModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+                <button type="button" onclick="closeSentryModal('editProjectModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Simpan</button>
             </div>
         </form>
     </div>
 
     <!-- MODAL BUAT DIVISI / SUB-WEB -->
-    <div id="addGroupModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <form action="{{ route('eskul.groups.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3">
+    <div id="addGroupModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <form action="{{ route('eskul.groups.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-y-auto">
             @csrf
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-sm text-slate-900">Buat Divisi / Sub-Website Baru</h3>
-                <button type="button" onclick="document.getElementById('addGroupModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                <button type="button" onclick="closeSentryModal('addGroupModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Divisi *</label>
@@ -347,23 +361,23 @@
                 <input type="text" name="repo_branch" placeholder="divisi-4-laporan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
             </div>
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="document.getElementById('addGroupModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+                <button type="button" onclick="closeSentryModal('addGroupModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Buat Divisi</button>
             </div>
         </form>
     </div>
 
     <!-- MODAL REKRUT / TAUTKAN AKUN KE PROJEK -->
-    <div id="addAccountModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <form action="{{ route('eskul.accounts.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5">
+    <div id="addAccountModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <form action="{{ route('eskul.accounts.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
             @csrf
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-sm text-slate-900">Rekrut / Tautkan Akun ke Projek Ini</h3>
-                <button type="button" onclick="document.getElementById('addAccountModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                <button type="button" onclick="closeSentryModal('addAccountModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <p class="text-[11px] text-slate-500">Jika email sudah ada di database, akun otomatis ditautkan ke proyek ini. Jika baru, password awal langsung disimpan aman (nama tampilan diambil otomatis dari prefix email).</p>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Email Akun (.tefa / .internal) *</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Email Akun (.tefa / .internal / .smk) *</label>
                 <input type="email" name="email" placeholder="nama@majastic.tefa" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
             </div>
             <div>
@@ -395,19 +409,19 @@
                 <span>Beri izin Verifikasi PR tahap Divisi</span>
             </label>
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="document.getElementById('addAccountModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+                <button type="button" onclick="closeSentryModal('addAccountModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Simpan ke Projek</button>
             </div>
         </form>
     </div>
 
-    <!-- MODAL RESET PASSWORD (.internal) -->
-    <div id="resetPwdModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-        <form id="resetPwdForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-5 space-y-3.5">
+    <!-- MODAL RESET PASSWORD (.internal / .smk) -->
+    <div id="resetPwdModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
+        <form id="resetPwdForm" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-5 space-y-3.5 max-h-[90vh] overflow-y-auto">
             @csrf
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="font-bold text-sm text-slate-900">Reset Password Akun</h3>
-                <button type="button" onclick="document.getElementById('resetPwdModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 font-bold">&times;</button>
+                <button type="button" onclick="closeSentryModal('resetPwdModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <p class="text-xs font-mono text-slate-600" id="resetPwdTargetEmail"></p>
             <div>
@@ -415,7 +429,7 @@
                 <input type="text" name="new_password" placeholder="Minimal 4 karakter" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required minlength="4">
             </div>
             <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="document.getElementById('resetPwdModal').classList.add('hidden')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700">Batal</button>
+                <button type="button" onclick="closeSentryModal('resetPwdModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
                 <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Reset Password</button>
             </div>
         </form>
@@ -425,10 +439,12 @@
 
 @push('scripts')
 <script>
-    function openResetPwdModal(userId, email) {
+    function openResetPwdModal(btn) {
+        const userId = btn.dataset.userId;
+        const email = btn.dataset.userEmail || '';
         document.getElementById('resetPwdForm').action = `/eskul/accounts/${userId}/reset-password`;
         document.getElementById('resetPwdTargetEmail').textContent = email;
-        document.getElementById('resetPwdModal').classList.remove('hidden');
+        openSentryModal('resetPwdModal');
     }
 </script>
 @endpush

@@ -13,7 +13,10 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <a href="{{ route('eskul.obsidian') }}" class="px-3.5 py-2 bg-purple-50 border border-purple-200 text-purple-700 text-xs font-semibold rounded-xl hover:bg-purple-100">
+                &larr; Baca Vault Obsidian
+            </a>
             <button type="button" onclick="copyObsidianMarkdown(this)" class="px-4 py-2 bg-white border border-slate-300 text-slate-700 text-xs font-semibold rounded-xl hover:bg-slate-50 shadow-xs cursor-pointer">
                 Salin Markdown
             </button>
@@ -53,12 +56,33 @@
 @push('scripts')
 <script>
     function copyObsidianMarkdown(btn) {
-        const text = document.getElementById('obsidianMarkdownPreview').textContent;
-        navigator.clipboard.writeText(text).then(() => {
+        const text = document.getElementById('obsidianMarkdownPreview')?.textContent || '';
+        const markDone = () => {
             const old = btn.textContent;
             btn.textContent = 'Tersalin ✓';
-            setTimeout(() => btn.textContent = old, 1500);
-        });
+            setTimeout(() => { btn.textContent = old; }, 1600);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(markDone).catch(() => fallbackCopyText(text, markDone));
+            return;
+        }
+        fallbackCopyText(text, markDone);
+    }
+
+    function fallbackCopyText(text, cb) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            cb();
+        } finally {
+            ta.remove();
+        }
     }
 </script>
 @endpush

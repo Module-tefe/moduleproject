@@ -72,7 +72,13 @@ class EskulModeTest extends TestCase
             $res = $this->get($route);
             $res->assertStatus(200);
             $res->assertSee($expectedText);
+            $res->assertSee(route('eskul.guardrail'), false);
         }
+
+        // UX filter reset chip on board
+        $this->get('/eskul?mine=1')
+            ->assertStatus(200)
+            ->assertSee('Reset Filter');
 
         $this->get('/eskul/obsidian')
             ->assertStatus(200)
