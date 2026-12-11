@@ -7,6 +7,7 @@ use App\Models\SentryDivision;
 use App\Models\SentryProject;
 use App\Models\SentryProjectMembership;
 use App\Models\SentryTask;
+use App\Models\SentryUseCase;
 use App\Models\SentryUser;
 use Database\Seeders\SentrySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +59,7 @@ class EskulModeTest extends TestCase
 
         $pages = [
             '/eskul' => 'Papan Tugas',
-            '/eskul/use-cases' => 'Master Data & API Contract',
+            '/eskul/use-cases' => 'Use Case & Endpoint',
             '/eskul/obsidian' => 'Vault Obsidian',
             '/eskul/guardrail' => 'Guardrail PR',
             '/eskul/sprint' => 'Sprint & Histori',
@@ -518,5 +519,124 @@ class EskulModeTest extends TestCase
         ] as $route) {
             $this->get($route)->assertStatus(200);
         }
+    }
+
+    public function test_shared_use_case_workflow_for_competing_groups(): void
+    {
+        $mentor = SentryUser::create([
+            'email' => 'damos@majastic.internal',
+            'password' => Hash::make('Adrigodri123'),
+            'avatar' => '🛡️',
+            'is_active' => true,
+        ]);
+
+        $student = SentryUser::create([
+            'email' => 'aditya-aruna@majastic.tefa',
+            'password' => Hash::make('majastic123'),
+            'avatar' => '💻',
+            'is_active' => true,
+        ]);
+
+        $project = SentryProject::create([
+            'name' => 'LabCare — Ticketing & Maintenance Lab Komputer',
+            'slug' => 'labcare-comp',
+            'description' => 'Kompetisi pembuatan sistem LabCare antar kelompok.',
+            'status' => 'ACTIVE',
+            'multi_division_mode' => true,
+            'github_repo' => 'Module-tefe/labcare',
+            'protected_files' => \App\Services\SentryWorkspaceService::DEFAULT_PROTECTED_FILES,
+            'master_tables' => [],
+            'available_dev_roles' => \App\Services\SentryWorkspaceService::DEFAULT_DEV_ROLES,
+            'mentor_user_id' => $mentor->id,
+        ]);
+
+        SentryProjectMembership::create([
+            'project_id' => $project->id,
+            'user_id' => $mentor->id,
+            'division_id' => null,
+            'role' => 'MENTOR',
+            'can_verify_division' => true,
+            'is_active' => true,
+        ]);
+
+        app(\App\Services\SentryWorkspaceService::class)->createDefaultSprints($project);
+
+        // Mentor membuat dua kelompok tanpa perlu mengisi Sub-Web / focus
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123')->assertRedirect(route('eskul.index'));
+
+        $this->post('/eskul/groups', [
+            'name' => 'Kelompok 1 — Alpha',
+            'repo_branch' => 'kelompok-1',
+        ])->assertSessionHas('sentry_success');
+
+        $this->post('/eskul/groups', [
+            'name' => 'Kelompok 2 — Beta',
+            'repo_branch' => 'kelompok-2',
+        ])->assertSessionHas('sentry_success');
+
+        $group1 = SentryDivision::where('project_id', $project->id)->where('name', 'Kelompok 1 — Alpha')->firstOrFail();
+        $group2 = SentryDivision::where('project_id', $project->id)->where('name', 'Kelompok 2 — Beta')->firstOrFail();
+
+        // Pastikan kelompok baru tidak otomatis diisi dummy UseCase/Task
+        $this->assertSame(0, SentryUseCase::where('project_id', $project->id)->count());
+
+        // Mentor membuat Shared Use Case (group_id kosong -> division_id = null)
+        $this->post('/eskul/use-cases', [
+            'group_id' => '',
+            'code' => 'UC-01',
+            'title' => 'Pelaporan Kerusakan Perangkat & Furnitur Lab',
+            'business_goal' => 'Siswa/guru melaporkan kerusakan PC maupun meja/kursi lab beserta foto dan lokasi.',
+        ])->assertSessionHas('sentry_success');
+
+        $uc = SentryUseCase::where('project_id', $project->id)->where('code', 'UC-01')->firstOrFail();
+        $this->assertNull($uc->division_id);
+
+        // Tempatkan siswa (role UI_FE) ke Kelompok 1
+        SentryProjectMembership::create([
+            'project_id' => $project->id,
+            'user_id' => $student->id,
+            'division_id' => $group1->id,
+            'role' => 'UI_FE',
+            'can_verify_division' => false,
+            'is_active' => true,
+        ]);
+
+        // Siswa Kelompok 1 boleh mendaftarkan Endpoint kelompoknya sendiri terkait UC-01
+        $this->loginAs('aditya-aruna@majastic.tefa', 'majastic123')->assertRedirect(route('eskul.index'));
+
+        $this->get('/eskul/use-cases')
+            ->assertStatus(200)
+            ->assertSee('UC-01')
+            ->assertSee('Pelaporan Kerusakan Perangkat &amp; Furnitur Lab', false);
+
+        $this->post('/eskul/api-contracts', [
+            'provider_group_id' => $group1->id,
+            'use_case_id' => $uc->id,
+            'name' => 'Buat Tiket Kerusakan Lab',
+            'method' => 'POST',
+            'path' => '/api/v1/tickets',
+            'auth_type' => 'Bearer Sanctum',
+            'status' => 'MOCK_READY',
+            'version' => 'v1.0',
+            'response_success_example' => '{"ticket_id":101,"status":"OPEN"}',
+        ])->assertSessionHas('sentry_success');
+
+        // Siswa Kelompok 1 dilarang mendaftarkan Endpoint di Kelompok 2
+        $this->post('/eskul/api-contracts', [
+            'provider_group_id' => $group2->id,
+            'use_case_id' => $uc->id,
+            'name' => 'Tiket Ilegal',
+            'method' => 'POST',
+            'path' => '/api/v1/hack',
+            'auth_type' => 'None',
+            'status' => 'DRAFT',
+            'response_success_example' => '{}',
+        ])->assertStatus(403);
+
+        // Mentor boleh menghapus Use Case
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->delete("/eskul/use-cases/{$uc->id}")
+            ->assertSessionHas('sentry_success');
+        $this->assertDatabaseMissing('sentry_use_cases', ['id' => $uc->id]);
     }
 }

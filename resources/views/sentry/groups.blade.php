@@ -325,49 +325,54 @@
         </form>
     </div>
 
-    <!-- MODAL BUAT DIVISI / SUB-WEB -->
+    <!-- MODAL BUAT KELOMPOK BARU -->
     <div id="addGroupModal" data-sentry-modal class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs items-center justify-center p-4">
         <form action="{{ route('eskul.groups.store') }}" method="POST" class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-y-auto">
             @csrf
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 class="font-bold text-sm text-slate-900">Buat Divisi / Sub-Website Baru</h3>
+                <h3 class="font-bold text-sm text-slate-900">Buat Kelompok Baru</h3>
                 <button type="button" onclick="closeSentryModal('addGroupModal')" class="text-slate-400 hover:text-slate-700 font-bold cursor-pointer">&times;</button>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Divisi *</label>
-                <input type="text" name="name" placeholder="Contoh: Divisi 4 — Laporan & Analitik" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" required>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sub-Web</label>
-                    <input type="text" name="subweb_name" placeholder="Portal Laporan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Domain Sub-Web</label>
-                    <input type="text" name="subweb_domain" placeholder="report.corpo-majastic.id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Database Operasional</label>
-                    <input type="text" name="database_name" placeholder="db_subweb_report" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Prefix API</label>
-                    <input type="text" name="api_prefix" placeholder="/api/v1/reports" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
-                </div>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Fokus Domain *</label>
-                <input type="text" name="focus" placeholder="Rekap audit & analitik" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" required>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kelompok *</label>
+                <input type="text" name="name" placeholder="Contoh: Kelompok 1 — Tim Alpha" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs" required>
             </div>
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Branch Git *</label>
-                <input type="text" name="repo_branch" placeholder="divisi-4-laporan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
+                <input type="text" name="repo_branch" placeholder="kelompok-1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
             </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan / Fokus Kelompok (Opsional)</label>
+                <input type="text" name="focus" placeholder="Contoh: Tim kompetisi website LabCare" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs">
+            </div>
+            <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <summary class="text-xs font-semibold text-slate-600 cursor-pointer select-none">Detail Opsional (Sub-Web / DB / Prefix API)</summary>
+                <div class="mt-3 space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Sub-Web</label>
+                            <input type="text" name="subweb_name" placeholder="LabCare Tim 1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Domain / Preview</label>
+                            <input type="text" name="subweb_domain" placeholder="tim1.labcare.local" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nama Database</label>
+                            <input type="text" name="database_name" placeholder="db_labcare_tim1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Prefix API</label>
+                            <input type="text" name="api_prefix" placeholder="/api/v1" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono">
+                        </div>
+                    </div>
+                </div>
+            </details>
             <div class="flex justify-end gap-2 pt-2">
                 <button type="button" onclick="closeSentryModal('addGroupModal')" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 cursor-pointer">Batal</button>
-                <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Buat Divisi</button>
+                <button type="submit" class="px-4 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">Buat Kelompok</button>
             </div>
         </form>
     </div>

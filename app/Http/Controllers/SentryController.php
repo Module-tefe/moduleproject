@@ -81,8 +81,7 @@ class SentryController extends Controller
             return false;
         }
 
-        return (int) $membership->division_id === (int) $providerDivisionId
-            && ($membership->can_verify_division || str_contains(strtoupper((string) $membership->role), 'FULLSTACK'));
+        return (int) $membership->division_id === (int) $providerDivisionId;
     }
 
     // =========================================================
@@ -977,14 +976,14 @@ class SentryController extends Controller
             'group_id' => ['nullable', 'integer'],
             'code' => ['required', 'string', 'max:24'],
             'title' => ['required', 'string', 'max:150'],
-            'business_goal' => ['required', 'string', 'max:1000'],
+            'business_goal' => ['required', 'string', 'max:4000'],
             'figma_url' => ['nullable', 'url', 'max:255'],
             'obsidian_note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $divisionId = ! empty($validated['group_id'])
             ? $project->divisions()->where('id', (int) $validated['group_id'])->value('id')
-            : $project->divisions()->value('id');
+            : null;
 
         SentryUseCase::create([
             'project_id' => $project->id,
@@ -997,6 +996,16 @@ class SentryController extends Controller
         ]);
 
         return back()->with('sentry_success', "Use Case {$validated['code']} berhasil ditambahkan ke proyek.");
+    }
+
+    public function destroyUseCase(Request $request, int $useCaseId)
+    {
+        $this->requireInternal($request);
+        $project = $this->ctxProject($request);
+
+        SentryUseCase::where('project_id', $project->id)->where('id', $useCaseId)->delete();
+
+        return back()->with('sentry_success', 'Use Case dihapus dari proyek.');
     }
 
     public function storeApiContract(Request $request)
@@ -1649,7 +1658,7 @@ class SentryController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'focus' => ['required', 'string', 'max:200'],
+            'focus' => ['nullable', 'string', 'max:200'],
             'repo_branch' => ['required', 'string', 'max:80'],
             'subweb_name' => ['nullable', 'string', 'max:120'],
             'subweb_domain' => ['nullable', 'string', 'max:120'],
@@ -1658,47 +1667,25 @@ class SentryController extends Controller
         ]);
 
         $num = $project->divisions()->count() + 1;
-        $code = 'SUB-' . str_pad((string) $num, 2, '0', STR_PAD_LEFT);
+        $code = 'TIM-' . str_pad((string) $num, 2, '0', STR_PAD_LEFT);
         $slug = Str::slug($validated['repo_branch'] ?: $validated['name']);
+        $cleanName = trim($validated['name']);
 
         $division = SentryDivision::create([
             'project_id' => $project->id,
             'code' => $code,
-            'name' => trim($validated['name']),
-            'subweb_name' => ! empty($validated['subweb_name']) ? trim($validated['subweb_name']) : 'Portal ' . trim($validated['name']),
-            'subweb_domain' => ! empty($validated['subweb_domain']) ? trim($validated['subweb_domain']) : "{$slug}.corpo-majastic.id",
-            'database_name' => ! empty($validated['database_name']) ? trim($validated['database_name']) : 'db_subweb_' . str_replace('-', '_', $slug),
-            'api_prefix' => ! empty($validated['api_prefix']) ? trim($validated['api_prefix']) : "/api/v1/{$slug}",
-            'focus' => trim($validated['focus']),
+            'name' => $cleanName,
+            'subweb_name' => ! empty($validated['subweb_name']) ? trim($validated['subweb_name']) : $cleanName,
+            'subweb_domain' => ! empty($validated['subweb_domain']) ? trim($validated['subweb_domain']) : null,
+            'database_name' => ! empty($validated['database_name']) ? trim($validated['database_name']) : null,
+            'api_prefix' => ! empty($validated['api_prefix']) ? trim($validated['api_prefix']) : '/api/v1',
+            'focus' => ! empty($validated['focus']) ? trim($validated['focus']) : "Tim pengembang proyek {$project->name}",
             'repo_branch' => $slug,
             'extra_protected_files' => [],
             'allowed_files' => [],
         ]);
 
-        $uc = SentryUseCase::create([
-            'project_id' => $project->id,
-            'division_id' => $division->id,
-            'code' => 'UC-' . str_replace('-', '', $code) . '-01',
-            'title' => $division->subweb_name . ' — Fondasi & Kontrak Awal',
-            'business_goal' => $division->focus,
-        ]);
-
-        $sprintId = $project->sprints()->where('status', 'ACTIVE')->value('id') ?? $project->sprints()->value('id');
-        SentryTask::create([
-            'project_id' => $project->id,
-            'division_id' => $division->id,
-            'use_case_id' => $uc->id,
-            'sprint_id' => $sprintId,
-            'title' => "Setup API Contract & Endpoint Awal {$division->code}",
-            'type' => 'ENDPOINT',
-            'endpoint_method' => 'GET',
-            'endpoint_route' => rtrim((string) $division->api_prefix, '/') . '/health',
-            'role_hint' => 'FULLSTACK',
-            'status' => 'TODO',
-            'last_updated_at' => now(),
-        ]);
-
-        return back()->with('sentry_success', "Divisi \"{$division->name}\" ({$code}) berhasil ditambahkan ke proyek.");
+        return back()->with('sentry_success', "Kelompok \"{$division->name}\" ({$code}) berhasil ditambahkan ke proyek.");
     }
 
     public function storeAccount(Request $request)

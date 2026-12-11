@@ -1,12 +1,13 @@
 @extends('layouts.sentry')
 
-@section('title', 'Master Data & API Contract — ' . $project->name)
+@section('title', 'Use Case & Endpoint — ' . $project->name)
 
 @section('content')
 @php
     $isInternal = $currentUser->isInternal();
     $divisionsById = $divisions->keyBy('id');
     $useCasesById = $useCases->keyBy('id');
+    $sharedUseCases = $useCases->whereNull('division_id')->values();
     $masterTables = $project->master_tables ?? [];
 
     $contractStatusBadge = [
@@ -38,29 +39,17 @@
                 <span>{{ $project->name }}</span>
                 @if ($groupFilter !== 'ALL' && isset($divisionsById[$groupFilter]))
                     <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700">
-                        Sub-Web: {{ $divisionsById[$groupFilter]->code }} — {{ $divisionsById[$groupFilter]->subweb_name ?? $divisionsById[$groupFilter]->name }}
+                        Kelompok: {{ $divisionsById[$groupFilter]->code }} — {{ $divisionsById[$groupFilter]->name }}
                     </span>
                 @endif
             </div>
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Master Data &amp; API Contract Registry
+                Use Case &amp; Endpoint Registry
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 max-w-3xl leading-relaxed">
-                Pusat menyediakan <strong>Master Tabel bersama (Read-Only)</strong> dan Use Case bisnis, sementara tiap divisi mengelola Sub-Website, database operasional sendiri, serta pertukaran data lewat <strong>API Contract</strong>.
+                Mentor menetapkan <strong>Use Case kebutuhan sistem</strong> yang berlaku sama untuk semua kelompok. Selanjutnya, setiap kelompok merancang dan mendaftarkan <strong>Endpoint API</strong> mereka sendiri untuk menyelesaikan Use Case tersebut.
             </p>
         </div>
-
-        @if ($isInternal)
-            <div class="shrink-0">
-                <button
-                    type="button"
-                    onclick="openModal('modal-use-case')"
-                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
-                >
-                    <span>+ Use Case Divisi Baru</span>
-                </button>
-            </div>
-        @endif
     </div>
 
     {{-- HUB MASTER DATA --}}
@@ -74,9 +63,6 @@
                     <h2 class="text-sm font-bold text-slate-900">Master Tabel Bersama Proyek</h2>
                     <p class="text-xs text-slate-500">Setiap Sub-Website membaca identitas &amp; referensi master secara read-only tanpa membuat ulang tabel induk.</p>
                 </div>
-                <a href="{{ route('eskul.obsidian') }}" class="text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-3 py-1.5 rounded-xl shrink-0">
-                    Buka Vault Arsitektur &rarr;
-                </a>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -103,15 +89,79 @@
         </section>
     @endif
 
-    {{-- FILTER DIVISI & STATUS KONTRAK --}}
+    {{-- BLOK 1: USE CASE BERSAMA PROJEK --}}
+    <section class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+                <div class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full mb-1">
+                    Shared Requirement • Berlaku untuk Semua Kelompok
+                </div>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900">
+                    Daftar Use Case Resmi Projek ({{ $sharedUseCases->count() }})
+                </h2>
+                <p class="text-xs text-slate-500">
+                    Semua kelompok wajib memenuhi Use Case di bawah ini dengan merancang endpoint dan arsitektur database mereka masing-masing.
+                </p>
+            </div>
+            @if ($isInternal)
+                <button
+                    type="button"
+                    onclick="openModal('modal-use-case')"
+                    class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                    + Tambah Use Case
+                </button>
+            @endif
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            @forelse ($sharedUseCases as $uc)
+                @php
+                    $ucEndpointCount = $allContracts->where('use_case_id', $uc->id)->count();
+                @endphp
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 flex flex-col justify-between gap-3">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[11px] font-bold shrink-0">{{ $uc->code }}</span>
+                                <span class="font-bold text-sm text-slate-900">{{ $uc->title }}</span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-semibold text-slate-600 shrink-0">
+                                {{ $ucEndpointCount }} Endpoint terdaftar
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{{ $uc->business_goal }}</p>
+                    </div>
+
+                    @if ($isInternal)
+                        <div class="flex items-center justify-end pt-2 border-t border-slate-200/70">
+                            <form action="{{ route('eskul.use-cases.destroy', $uc->id) }}" method="POST" onsubmit="return confirm('Hapus Use Case {{ $uc->code }}?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer">
+                                    Hapus
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                </div>
+            @empty
+                <div class="md:col-span-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
+                    Belum ada Use Case bersama pada projek ini. @if($isInternal) Klik <strong>+ Tambah Use Case</strong> di kanan atas blok ini untuk menambahkan kebutuhan sistem pertama. @else Mentor sedang menyiapkan daftar Use Case. @endif
+                </div>
+            @endforelse
+        </div>
+    </section>
+
+    {{-- FILTER KELOMPOK & STATUS ENDPOINT --}}
     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Divisi / Sub-Web:</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Kelompok:</span>
             <a
                 href="{{ route('eskul.use-cases', ['group' => 'ALL', 'contract_status' => $statusFilter]) }}"
                 class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $groupFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}"
             >
-                Semua Sub-Web
+                Semua Kelompok
             </a>
             @foreach ($divisions as $div)
                 @php
@@ -125,14 +175,14 @@
                     <span class="font-mono {{ $isActive ? 'text-indigo-200' : 'text-indigo-600' }}">{{ $div->code }}</span>
                     <span>{{ $div->name }}</span>
                     @if ($isMyDiv)
-                        <span class="px-1.5 py-0.5 rounded {{ $isActive ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-700' }} text-[10px]">Divisimu</span>
+                        <span class="px-1.5 py-0.5 rounded {{ $isActive ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-700' }} text-[10px]">Kelompokmu</span>
                     @endif
                 </a>
             @endforeach
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Status Kontrak:</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Status Endpoint:</span>
             @foreach (['ALL' => 'Semua', 'DRAFT' => 'DRAFT', 'MOCK_READY' => 'MOCK READY', 'LIVE' => 'LIVE'] as $stKey => $stText)
                 <a
                     href="{{ route('eskul.use-cases', ['group' => $groupFilter, 'contract_status' => $stKey]) }}"
@@ -144,15 +194,16 @@
         </div>
     </div>
 
-    {{-- SUB-WEBSITE CARDS --}}
+    {{-- BLOK 2: ENDPOINT RANCANGAN PER KELOMPOK --}}
     <div class="space-y-6">
         @forelse ($visibleDivisions as $div)
             @php
                 $isMyDiv = $membership && (int) $membership->division_id === (int) $div->id;
                 $canManageContracts = $isInternal
-                    || ($membership && ! $membership->needsOnboarding() && (int) $membership->division_id === (int) $div->id && ($membership->can_verify_division || str_contains(strtoupper((string) $membership->role), 'FULLSTACK')));
+                    || ($membership && ! $membership->needsOnboarding() && (int) $membership->division_id === (int) $div->id);
 
                 $divUseCases = $useCases->where('division_id', $div->id)->values();
+                $availableUseCases = $sharedUseCases->concat($divUseCases)->values();
                 $divContracts = $contracts->where('provider_division_id', $div->id)->values();
                 $consumedContracts = $allContracts->filter(function ($c) use ($div) {
                     $consumers = array_map('intval', $c->consumer_division_ids ?? []);
@@ -167,13 +218,16 @@
                             <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-mono text-xs font-bold">{{ $div->code }}</span>
                             <h2 class="text-lg font-bold text-slate-900">{{ $div->name }}</h2>
                             @if ($isMyDiv)
-                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Divisimu</span>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">Kelompokmu</span>
                             @endif
                         </div>
 
-                        <div class="text-xs text-slate-600">
-                            Sub-Website: <strong class="text-slate-900">{{ $div->subweb_name ?: $div->name }}</strong> — {{ $div->focus }}
-                        </div>
+                        @if($div->focus || $div->subweb_name)
+                            <div class="text-xs text-slate-600">
+                                @if($div->subweb_name)<strong class="text-slate-900">{{ $div->subweb_name }}</strong> @endif
+                                @if($div->focus)— {{ $div->focus }}@endif
+                            </div>
+                        @endif
 
                         <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
                             @if($div->subweb_domain)
@@ -201,56 +255,53 @@
                                 data-group-id="{{ $div->id }}"
                                 data-group-label="{{ $div->code }} — {{ $div->name }}"
                                 data-api-prefix="{{ $div->api_prefix ?: '/api/v1' }}"
-                                data-use-cases="{{ json_encode($divUseCases->map(fn ($u) => ['id' => $u->id, 'label' => $u->code . ' — ' . $u->title])->values()) }}"
+                                data-use-cases="{{ json_encode($availableUseCases->map(fn ($u) => ['id' => $u->id, 'label' => $u->code . ' — ' . $u->title])->values()) }}"
                                 onclick="openAddContractModalFromBtn(this)"
                                 class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
                             >
-                                + Buat API Contract {{ $div->code }}
+                                + Daftarkan Endpoint {{ $div->code }}
                             </button>
                         @endif
                     </div>
                 </div>
 
                 <div class="p-5 sm:p-6 space-y-5">
-                    {{-- Use Cases --}}
-                    <div class="space-y-2.5">
-                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Use Case Domain {{ $div->code }}</h3>
-                        <div class="grid grid-cols-1 gap-3">
-                            @forelse ($divUseCases as $uc)
-                                <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                                    <div class="space-y-1">
-                                        <div class="flex items-center gap-2">
-                                            <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[11px] font-bold">{{ $uc->code }}</span>
-                                            <span class="font-bold text-sm text-slate-900">{{ $uc->title }}</span>
+                    {{-- Use Case Khusus Kelompok (jika ada tambahan dari mentor) --}}
+                    @if ($divUseCases->isNotEmpty())
+                        <div class="space-y-2.5">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Use Case Tambahan {{ $div->code }}</h3>
+                            <div class="grid grid-cols-1 gap-3">
+                                @foreach ($divUseCases as $uc)
+                                    <div class="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                                        <div class="space-y-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-[11px] font-bold">{{ $uc->code }}</span>
+                                                <span class="font-bold text-sm text-slate-900">{{ $uc->title }}</span>
+                                            </div>
+                                            <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{{ $uc->business_goal }}</p>
                                         </div>
-                                        <p class="text-xs text-slate-600">{{ $uc->business_goal }}</p>
-                                    </div>
-                                    <div class="flex items-center gap-2 shrink-0">
-                                        @if ($uc->figma_url)
-                                            <a href="{{ $uc->figma_url }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100">
-                                                Figma ↗
-                                            </a>
-                                        @endif
-                                        @if ($uc->obsidian_note)
-                                            <a href="{{ route('eskul.obsidian', ['note' => $uc->obsidian_note]) }}" class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 text-xs font-semibold text-purple-700 hover:bg-purple-100">
-                                                Buka Vault Obsidian
-                                            </a>
+                                        @if ($isInternal)
+                                            <div class="flex items-center gap-2 shrink-0">
+                                                <form action="{{ route('eskul.use-cases.destroy', $uc->id) }}" method="POST" onsubmit="return confirm('Hapus Use Case {{ $uc->code }}?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer">Hapus</button>
+                                                </form>
+                                            </div>
                                         @endif
                                     </div>
-                                </div>
-                            @empty
-                                <div class="text-xs text-slate-400">Belum ada Use Case untuk divisi ini.</div>
-                            @endforelse
+                                @endforeach
+                            </div>
                         </div>
-                    </div>
+                    @endif
 
-                    {{-- API Contracts --}}
+                    {{-- API Contracts / Endpoints --}}
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
                             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
-                                API Contract Disediakan {{ $div->code }} ({{ $divContracts->count() }})
+                                Endpoint &amp; API Contract {{ $div->code }} ({{ $divContracts->count() }})
                             </h3>
-                            <span class="text-[11px] text-slate-400">JSON Dummy (<code class="font-mono">MOCK_READY</code>) siap dipakai sebelum backend selesai.</span>
+                            <span class="text-[11px] text-slate-400">JSON Dummy (<code class="font-mono">MOCK_READY</code>) siap dipakai FE sebelum backend selesai.</span>
                         </div>
 
                         @forelse ($divContracts as $contract)
@@ -427,17 +478,18 @@
 <div id="modal-use-case" data-sentry-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">Tambah Use Case untuk Divisi</h3>
+            <h3 class="text-sm font-bold text-slate-900">Tambah Use Case Projek</h3>
             <button type="button" onclick="closeModal('modal-use-case')" class="text-slate-500 hover:text-slate-900 text-xs font-semibold cursor-pointer">Tutup</button>
         </div>
         <form method="POST" action="{{ route('eskul.use-cases.store') }}" class="p-6 space-y-3.5">
             @csrf
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Divisi Pemilik</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Berlaku Untuk</label>
                     <select name="group_id" class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs">
+                        <option value="">Semua Kelompok (Use Case Bersama)</option>
                         @foreach ($divisions as $div)
-                            <option value="{{ $div->id }}">{{ $div->code }} — {{ $div->name }}</option>
+                            <option value="{{ $div->id }}">Khusus {{ $div->code }} — {{ $div->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -451,18 +503,8 @@
                 <input type="text" name="title" required placeholder="Contoh: Audit Stok & Mutasi Gudang" class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs">
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Target Bisnis</label>
-                <textarea name="business_goal" rows="2" required class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs"></textarea>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Link Figma (Opsional)</label>
-                    <input type="url" name="figma_url" placeholder="https://figma.com/..." class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Note Obsidian (Opsional)</label>
-                    <input type="text" name="obsidian_note" placeholder="02_API-Contracts/..." class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs font-mono">
-                </div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Target Bisnis &amp; Aturan Logika / Perhitungan</label>
+                <textarea name="business_goal" rows="3" required placeholder="Jelaskan kebutuhan sistem beserta rumus/batasan logika yang wajib dihitung oleh kelompok..." class="w-full rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs"></textarea>
             </div>
             <div class="pt-2 flex justify-end gap-2">
                 <button type="button" onclick="closeModal('modal-use-case')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer">Batal</button>
@@ -477,7 +519,7 @@
 <div id="modal-add-contract" data-sentry-modal class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
-            <h3 class="text-sm font-bold text-slate-900">Buat API Contract (<span id="add-contract-group-label" class="text-indigo-700"></span>)</h3>
+            <h3 class="text-sm font-bold text-slate-900">Daftarkan Endpoint &amp; API Contract (<span id="add-contract-group-label" class="text-indigo-700"></span>)</h3>
             <button type="button" onclick="closeModal('modal-add-contract')" class="text-slate-500 hover:text-slate-900 text-xs font-semibold cursor-pointer">Tutup</button>
         </div>
         <form method="POST" action="{{ route('eskul.contracts.store') }}" class="p-6 space-y-3.5 overflow-y-auto">

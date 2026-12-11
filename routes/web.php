@@ -125,9 +125,10 @@ Route::prefix('eskul')->name('eskul.')->group(function () {
         Route::post('/tasks/{taskId}/blocker', [SentryController::class, 'reportBlocker'])->name('tasks.blocker');
         Route::delete('/tasks/{taskId}', [SentryController::class, 'deleteTask'])->name('tasks.delete');
 
-        // Tab 2: Master Data & API Contract Registry (Per Divisi / Sub-Web)
+        // Tab 2: Use Case Resmi & Endpoint per Kelompok
         Route::get('/use-cases', [SentryController::class, 'useCases'])->name('use-cases');
         Route::post('/use-cases', [SentryController::class, 'storeUseCase'])->name('use-cases.store');
+        Route::delete('/use-cases/{useCaseId}', [SentryController::class, 'destroyUseCase'])->name('use-cases.destroy');
         Route::post('/api-contracts', [SentryController::class, 'storeApiContract'])->name('contracts.store');
         Route::put('/api-contracts/{contractId}', [SentryController::class, 'updateApiContract'])->name('contracts.update');
         Route::post('/api-contracts/{contractId}/status', [SentryController::class, 'updateApiContractStatus'])->name('contracts.status');

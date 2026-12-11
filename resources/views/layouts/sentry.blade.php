@@ -123,7 +123,7 @@
                                 Papan Tugas
                             </a>
                             <a href="{{ route('eskul.use-cases') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.use-cases') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
-                                Master Data &amp; API Contract
+                                Use Case &amp; Endpoint
                             </a>
                             <a href="{{ route('eskul.obsidian') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.obsidian*') ? 'bg-white text-purple-700 shadow-sm' : 'text-slate-500 hover:text-purple-700' }}">
                                 Vault Obsidian
@@ -146,11 +146,11 @@
                             <button
                                 type="button"
                                 onclick="toggleMenu('userMenu')"
-                                class="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium py-1 px-2.5 rounded-xl transition-colors max-w-[220px] cursor-pointer"
+                                class="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium py-1 px-2.5 rounded-xl transition-colors cursor-pointer"
                             >
                                 <span class="text-sm shrink-0">{{ $authUser->avatar ?? '👤' }}</span>
-                                <span class="truncate font-semibold">{{ $authUser->displayName() }}</span>
-                                <span class="hidden sm:inline text-[10px] font-mono px-1.5 py-0.2 rounded border {{ $isInternal ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200' }} truncate">
+                                <span class="truncate max-w-[125px] font-semibold">{{ $authUser->displayName() }}</span>
+                                <span class="hidden sm:inline shrink-0 text-[10px] font-mono px-1.5 py-0.2 rounded border {{ $isInternal ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200' }}">
                                     {{ $isInternal ? 'MENTOR' : ($activeMem?->role ?: 'ONBOARDING') }}
                                 </span>
                                 <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -202,7 +202,7 @@
                     <div id="mobileNavDrawer" class="hidden xl:hidden pb-3 pt-1 border-t border-slate-100">
                         <div class="flex flex-wrap gap-1.5">
                             <a href="{{ route('eskul.index') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.index') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Papan Tugas</a>
-                            <a href="{{ route('eskul.use-cases') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.use-cases') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Master Data &amp; API Contract</a>
+                            <a href="{{ route('eskul.use-cases') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.use-cases') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Use Case &amp; Endpoint</a>
                             <a href="{{ route('eskul.obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.obsidian*') ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700' }}">Vault Obsidian</a>
                             <a href="{{ route('eskul.sprint') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.sprint*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Sprint &amp; Histori</a>
                             <a href="{{ route('eskul.guardrail') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.guardrail*') ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}">Guardrail PR</a>

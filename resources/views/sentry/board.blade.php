@@ -43,22 +43,22 @@
             </button>
 
             @if($divisions->isNotEmpty())
-                <select name="group" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-1.5">
-                    <option value="ALL" {{ $groupFilter === 'ALL' ? 'selected' : '' }}>Semua Divisi / Sub-Web</option>
+                <select name="group" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-1.5 max-w-[175px] truncate">
+                    <option value="ALL" {{ $groupFilter === 'ALL' ? 'selected' : '' }}>Semua Kelompok</option>
                     @foreach($divisions as $div)
                         <option value="{{ $div->id }}" {{ (string) $groupFilter === (string) $div->id ? 'selected' : '' }}>{{ $div->code }} • {{ $div->name }}</option>
                     @endforeach
                 </select>
             @endif
 
-            <select name="role_hint" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
+            <select name="role_hint" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 max-w-[165px] truncate">
                 <option value="ALL" {{ $roleFilter === 'ALL' ? 'selected' : '' }}>Semua Penanda Role</option>
                 @foreach($devRoles as $dr)
                     <option value="{{ $dr }}" {{ $roleFilter === $dr ? 'selected' : '' }}>{{ $dr }}</option>
                 @endforeach
             </select>
 
-            <select name="type" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
+            <select name="type" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 max-w-[155px] truncate">
                 <option value="ALL" {{ $typeFilter === 'ALL' ? 'selected' : '' }}>Semua Jenis</option>
                 <option value="ENDPOINT" {{ $typeFilter === 'ENDPOINT' ? 'selected' : '' }}>Endpoint API</option>
                 <option value="UI_SLICING" {{ $typeFilter === 'UI_SLICING' ? 'selected' : '' }}>UI Slicing</option>
@@ -66,7 +66,7 @@
             </select>
 
             @if($useCases->isNotEmpty())
-                <select name="use_case" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
+                <select name="use_case" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 max-w-[175px] truncate">
                     <option value="ALL" {{ $useCaseFilter === 'ALL' ? 'selected' : '' }}>Semua Use Case</option>
                     @foreach($useCases as $uc)
                         <option value="{{ $uc->id }}" {{ (string) $useCaseFilter === (string) $uc->id ? 'selected' : '' }}>{{ $uc->code }} • {{ \Illuminate\Support\Str::limit($uc->title, 22) }}</option>
@@ -74,7 +74,7 @@
                 </select>
             @endif
 
-            <select name="user" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
+            <select name="user" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 max-w-[175px] truncate">
                 <option value="ALL" {{ $userFilter === 'ALL' ? 'selected' : '' }}>Semua Anggota</option>
                 @foreach($members as $mem)
                     @if($mem->user)
