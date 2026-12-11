@@ -14,8 +14,12 @@ class ObsidianVaultService
      */
     public function getVaultIndex(string $repo, string $branch = 'main', string $rootPath = '', bool $forceRefresh = false): array
     {
-        $repo = trim($repo);
-        $branch = trim($branch) ?: 'main';
+        $repo = GuardrailService::normalizeGithubRepo($repo) ?? trim($repo);
+        if ($repo === '') {
+            $defaultVault = (string) config('services.obsidian.repo', self::DEMO_REPO);
+            $repo = GuardrailService::normalizeGithubRepo($defaultVault) ?? $defaultVault;
+        }
+        $branch = trim($branch) ?: (string) config('services.obsidian.branch', 'main');
         $rootPath = trim($rootPath, '/');
 
         if ($repo === '' || $repo === self::DEMO_REPO || app()->runningUnitTests()) {
@@ -38,7 +42,7 @@ class ObsidianVaultService
                 'Accept' => 'application/vnd.github.v3+json',
                 'User-Agent' => 'Majastic-Sentry-Obsidian-Reader',
             ];
-            if ($token = env('GITHUB_PAT')) {
+            if ($token = config('services.github.pat')) {
                 $headers['Authorization'] = "Bearer {$token}";
             }
 
@@ -132,7 +136,7 @@ class ObsidianVaultService
 
         return Cache::remember($cacheKey, now()->addMinutes(10), function () use ($repo, $branch, $path) {
             $headers = ['User-Agent' => 'Majastic-Sentry-Obsidian-Reader'];
-            if ($token = env('GITHUB_PAT')) {
+            if ($token = config('services.github.pat')) {
                 $headers['Authorization'] = "Bearer {$token}";
             }
 
@@ -383,139 +387,128 @@ class ObsidianVaultService
             '00_Start-Here/00-Selamat-Datang.md' => <<<'MD'
 ---
 type: handbook
-audience: Ekosistem Lintas Angkatan (K10, K11, K12)
-sprint: Siklus Bulanan & Estafet
-tags: onboarding, corpo-majastic, api-contract
+scope: Satu Vault untuk Semua Projek
+audience: K10, K11, K12, Guru (.smk) & Mentor (.internal)
+tags: onboarding, bisnis-proses, coding-standard
 ---
-# Selamat Datang di Ekosistem Corpo Majastic
+# Buku Panduan Utama Tim Developer Majastic
 
-> [!info] Ringkasan Ruang Kerja
-> Majastic Sentry mensimulasikan **1 perusahaan induk (Corpo Majastic)** yang membangun ekosistem Sub-Website antar divisi. Pusat menyediakan **Master Data** bersama, sedangkan tiap divisi membangun Sub-Website dengan database operasional sendiri serta saling terhubung via **API Contract**.
+> [!info] Arsitektur Vault: Satu untuk Semua
+> Vault ini berfungsi sebagai **Single Source of Truth** untuk seluruh proyek di ekosistem Majastic. Detail teknis endpoint atau use case spesifik berada langsung di tab **Master Data & API Contract**, sementara Vault ini menjaga **aturan proses bisnis, SOP GitHub/PR, standar koding Laravel, dan mekanisme estafet tim**.
 
-## Cara Membaca Vault Ini
-1. Pahami arsitektur Holding & Master Tabel di [[01-Peta-Sistem-Laravel]] sebelum menulis migrasi atau endpoint.
-2. Pelajari aturan review berjenjang (K12 → Lead Mentor) & Auto-Guardrail di [[01-Aturan-Sprint-dan-PR]].
-3. Sebelum integrasi lintas Sub-Web, cek kontrak JSON di [[SUB-01-Identity-SDM]], [[SUB-02-Katalog-Aset]], dan [[SUB-03-Peminjaman-Layanan]].
-4. Catat posisi progres agar bisa diestafet ke bulan/angkatan berikutnya di [[01-Catatan-Estafet-Divisi]].
-
-## Struktur Peran Lintas Angkatan
-- **Mentor Divisi (`DIV_MENTOR` — Kelas 12)**: Pendamping harian 1 divisi, *First-Pass PR Review*, & penjaga estafet Obsidian.
-- **Fullstack Core (`FULLSTACK` — Kelas 11)**: Pengelola DB operasional Sub-Web, konsumsi Master Data, & penerbit API Contract.
-- **UI / Frontend (`UI_FE` — Kelas 11/10)**: Slicing Blade & integrasi memakai JSON `MOCK_READY` maupun API `LIVE`.
-- **Junior Apprentice (`JUNIOR_QA` — Kelas 10)**: Slicing komponen UI, uji payload Postman, & dokumentasi estafet.
+## Peta Bacaan Wajib
+1. Pahami ritme sprint mingguan dan review PR berjenjang di [[01-Aturan-Sprint-dan-PR]].
+2. Pelajari alur kerja proses bisnis tim dari analisis sampai rilis di [[01-Alur-Proses-Bisnis-Umum]].
+3. Pelajari struktur proyek Laravel & aturan arsitektur bersama di [[01-Peta-Sistem-Laravel]].
+4. Ikuti disiplin branch GitHub organisasi di [[01-Aturan-GitHub-Branch-dan-Commit]] serta rambu Guardrail AI di [[02-Aturan-Laravel-dan-Guardrail-AI]].
+5. Gunakan format baku serah terima bulanan pada [[01-Template-Log-Estafet-Bulanan]].
 MD,
             '00_Start-Here/01-Aturan-Sprint-dan-PR.md' => <<<'MD'
 ---
 type: sop
-sprint: Weekly & Monthly Handoff
-status: active
+sprint: Weekly Online + Monthly Offline Evaluation
+status: enforced
 ---
-# Aturan Main Sprint, Review K12 & Pull Request
+# Aturan Main Sprint, Review Berjenjang & Pull Request
 
 > [!warning] Ritme Sprint Bulanan & Estafet
-> Dalam 1 bulan terdapat **4 Sprint mingguan**: minimal **2 Sprint Online** dan maksimal **1 Sprint Offline di akhir bulan** khusus untuk **Evaluasi Bulanan & Pencatatan Estafet Vault**.
+> Dalam 1 bulan terdapat **4 Sprint mingguan**: minimal **2 Sprint Online** dan maksimal **1 Sprint Offline di akhir bulan** khusus untuk **Evaluasi Bulanan & Pencatatan Estafet Progres**.
 
 ## Alur Review PR Berjenjang (Anti AI-Zombie)
-1. Siswa bekerja di branch divisinya (`divisi-1-sdm`, `divisi-2-aset`, `divisi-3-layanan`).
-2. Saat **Setor PR**, siswa wajib mengisi ringkasan singkat: *file/route apa yang diubah dan skenario apa yang sudah dites*.
-3. Sistem **Auto-Guardrail** otomatis mengecek apakah PR menyentuh file terlarang (`.env`, `vendor/`) atau file fondasi di [[02-Master-Data-dan-Guardrail]].
-4. **Kelas 12 (`DIV_MENTOR`)** melakukan *First-Pass Verification*, lalu **Lead Mentor** menyetujui ke `DONE`.
+1. Setiap proyek terhubung ke **1 repositori resmi organisasi GitHub** yang didaftarkan oleh Mentor (`.internal` / `.smk`).
+2. Developer mengambil task dari Papan Tugas, bekerja di branch divisinya (`feature/...` atau branch divisi), lalu menyetor **nomor/URL PR resmi proyek**.
+3. Sistem **Auto-Guardrail** memindai daftar file yang berubah pada PR GitHub secara otomatis ([[02-Aturan-Laravel-dan-Guardrail-AI]]).
+4. **Verifikator Divisi (K12 / Fullstack)** melakukan review awal, lalu **Mentor / Guru** menyetujui ke `DONE`.
 MD,
-            '01_Arsitektur-Corpo/01-Peta-Sistem-Laravel.md' => <<<'MD'
+            '01_Proses-Bisnis/01-Alur-Proses-Bisnis-Umum.md' => <<<'MD'
 ---
-type: architecture
-stack: Laravel, Shared Master Data, Cross-SubWeb API
-tags: corpo-majastic, master-data, architecture
+type: business-process
+tags: workflow, tefa, sop
 ---
-# Peta Ekosistem Corpo Majastic & Master Data
+# Alur Proses Bisnis Umum Eksekusi Proyek
 
-> [!tip] Prinsip Utama: Master Data Sama, Database Operasional Berbeda
-> Corpo Majastic menyediakan **Master Tabel** (`master_karyawan`, `master_subweb_roles`, `master_unit_divisi`) secara **Read-Only**. Setiap Sub-Web hanya menyimpan `karyawan_id` / `nip` sebagai referensi tanpa membuat ulang tabel user.
+> [!tip] Fokus Belajar Berbasis Proyek Nyata
+> Semua angkatan bekerja dalam pola perusahaan pengembangan perangkat lunak: kebutuhan bisnis dipecah per domain, disinkronkan kontrak datanya, lalu dieksekusi bertahap.
 
-## Peta 3 Sub-Website & Database Masing-Masing
-- **SUB-01 (`sdm.corpo-majastic.id`)** → `db_subweb_sdm` • API Prefix `/api/v1/sdm`
-- **SUB-02 (`aset.corpo-majastic.id`)** → `db_subweb_aset` • API Prefix `/api/v1/assets`
-- **SUB-03 (`layanan.corpo-majastic.id`)** → `db_subweb_layanan` • API Prefix `/api/v1/loans`
-
-Baca juga aturan proteksi file fondasi pada [[02-Master-Data-dan-Guardrail]].
+## Tahapan Siklus Kerja Tim
+1. **Penentuan Masalah & Domain Bisnis**: Mentor menetapkan deskripsi proyek, Master Data bersama, dan pembagian tim/divisi.
+2. **Pemetaan Use Case & Kontrak Data**: Daftar kebutuhan dan skema API antar tim dicatat di tab Use Case (tidak memenuhi isi Vault).
+3. **Eksekusi Sprint Mingguan**: Developer memindahkan kartu `TODO` → `IN_PROGRESS` sambil melapor ke blocker jika terhambat lebih dari 48 jam.
+4. **Quality Gate & PR Review**: Setiap kode wajib melewati Pull Request resmi dan lolos pemeriksaan Auto-Guardrail.
+5. **Evaluasi Offline Akhir Bulan**: Demo berjalan, review histori sprint, serta pencatatan posisi estafet untuk dilanjutkan sprint/angkatan berikutnya.
 MD,
-            '01_Arsitektur-Corpo/02-Master-Data-dan-Guardrail.md' => <<<'MD'
+            '01_Proses-Bisnis/02-Pembagian-Peran-Lintas-Angkatan.md' => <<<'MD'
+---
+type: governance
+audience: Semua Role (.smk, .internal, .tefa)
+---
+# Pembagian Peran Lintas Angkatan & Sekolah
+
+- **Guru / Lead Mentor (`.smk` & `.internal`)**: Pemegang otoritas penuh repositori resmi proyek, pembuka sprint, pengelola aturan Guardrail, dan pemberi approval akhir (`DONE`).
+- **Mentor Divisi (Kelas 12 / Senior)**: Pendamping teknis harian di kelompok, membantu debugging, dan memverifikasi kelayakan PR tahap divisi.
+- **Core Developer (Kelas 11 — `FULLSTACK` / `UI_FE`)**: Pengembang fitur utama backend, migrasi database, integrasi API, dan antarmuka Blade/Tailwind.
+- **Junior Apprentice (Kelas 10 — `QA_SUPPORT`)**: Pembuatan komponen UI dasar, uji skenario endpoint, pengecekan responsivitas, serta dokumentasi.
+MD,
+            '02_Standar-Coding-Git/01-Aturan-GitHub-Branch-dan-Commit.md' => <<<'MD'
+---
+type: coding-standard
+vcs: GitHub Organization
+---
+# Aturan Repositori Resmi GitHub, Branching & Commit
+
+> [!danger] Dilarang Push Langsung ke Branch Main
+> Seluruh pekerjaan wajib masuk lewat **Pull Request** pada **1 repositori resmi proyek** di organisasi GitHub sekolah/komunitas. PR dari repo pribadi di luar projek akan ditolak oleh Sentry.
+
+## Standar Penamaan Branch & Commit
+- **Branch kerja**: gunakan format `divisi-<kode>-<fitur>` atau `feat/<nama-fitur-singkat>` (misal: `feat/validasi-login-sso`).
+- **Conventional Commits**: awali pesan commit dengan `feat:`, `fix:`, `refactor:`, `style:`, atau `docs:` agar histori proyek mudah dibaca saat evaluasi bulanan.
+- **Ukuran PR**: usahakan 1 task Papan = 1 PR kecil yang fokus agar mudah di-review.
+MD,
+            '02_Standar-Coding-Git/01-Peta-Sistem-Laravel.md' => <<<'MD'
+---
+type: coding-standard
+stack: Laravel Architecture
+tags: laravel, mvc, coding-convention
+---
+# Standar Struktur Kode & Konvensi Laravel Tim
+
+> [!info] Prinsip Kode Rapi & Mudah Dilanjutkan (Handover Ready)
+> Kode bukan hanya untuk berjalan hari ini, melainkan harus mudah dibaca oleh rekan satu tim maupun adik kelas yang melanjutkan sprint berikutnya.
+
+## Aturan Penulisan Kode di Proyek Laravel
+1. **Controller Tipis (`app/Http/Controllers`)**: Fokus hanya pada validasi input, memanggil Service/Model, dan mengembalikan response/view.
+2. **Logika Bisnis di Service (`app/Services`)**: Query kompleks, integrasi API eksternal, dan perhitungan aturan bisnis diletakkan terpisah di class Service agar bisa dipakai ulang tanpa duplikasi.
+3. **Konfigurasi via `config/` (`config/services.php`)**: Jangan memanggil helper `env()` langsung di controller/service; selalu lewat `config(...)` agar aman saat deployment serverless (`config:cache`).
+4. **Blade & Validasi CSRF**: Setiap `<form>` mutasi data wajib memakai `@csrf`, hindari logika query database berat langsung di file `.blade.php`, dan jaga responsivitas tampilan mobile.
+MD,
+            '02_Standar-Coding-Git/02-Aturan-Laravel-dan-Guardrail-AI.md' => <<<'MD'
 ---
 type: guardrail
 status: enforced
-tags: master-schema, auto-guardrail, github-pr
+tags: auto-guardrail, github-pr, ai-safety
 ---
-# Aturan Proteksi Master Data & Auto-Guardrail PR
+# Aturan Guardrail PR & Penggunaan AI Coding Assistant
 
-> [!danger] Dilarang Mengubah Skema Master atau Environment Secara Sepihak
-> Saat menggunakan AI coding assistant, **Auto-Guardrail** di Papan Tugas akan memindai PR secara otomatis:
+> [!warning] Wajib Review Setiap Diff Hasil AI
+> Siswa boleh memakai asisten AI untuk mempercepat belajar dan coding, namun bertanggung jawab penuh memahami baris kode yang disetor ke PR.
 
-- **Blokir Mutlak (`FAILED`)**: `.env`, `.env.*` (selain `.example`), `vendor/`, `node_modules/`.
-- **Peringatan (`WARNING`)**: Perubahan tidak disengaja pada `bootstrap/app.php`, `composer.json`, `package.json`, `vite.config.js`, `.env.example`, `routes/console.php`.
+## Kebijakan Pemeriksaan Auto-Guardrail
+- **Status `FAILED` (Diblokir)**: PR menyentuh `.env`, `.env.*` (kecuali `.env.example`), `vendor/`, atau `node_modules/`. Wajib dibersihkan sebelum bisa masuk kolom `REVIEW`.
+- **Status `WARNING` (`AI-Diff Alert`)**: PR memodifikasi file fondasi arsitektur seperti `bootstrap/app.php`, `composer.json`, `package.json`, `vite.config.js`, `.env.example`, atau `routes/console.php` tanpa izin khusus.
+- **Status `PASSED`**: PR bersih, hanya mengubah file fitur dalam cakupan tugas.
 MD,
-            '02_API-Contracts/SUB-01-Identity-SDM.md' => <<<'MD'
+            '03_Estafet-Progres/01-Template-Log-Estafet-Bulanan.md' => <<<'MD'
 ---
-subweb: SUB-01
-provider: Divisi 1 — Identity & SDM
-status: LIVE & MOCK_READY
+type: template
+usage: Evaluasi Offline Akhir Bulan
 ---
-# API Contract SUB-01: Identity & Hak Akses Karyawan
+# Template Catatan Estafet Bulanan Tim
 
-## Target Bisnis
-Memastikan karyawan dari `master_karyawan` terbaca seragam di semua Sub-Web namun memiliki hak akses spesifik per Sub-Web.
-
-## Kontrak Utama (`LIVE`)
-```json
-GET /api/v1/sdm/karyawan/{nip}/akses?subweb=SUB-02
-{
-  "status": "ok",
-  "data": {
-    "karyawan_id": 104,
-    "subweb": "SUB-02",
-    "role_di_subweb": "admin_gudang"
-  }
-}
-```
-MD,
-            '02_API-Contracts/SUB-02-Katalog-Aset.md' => <<<'MD'
----
-subweb: SUB-02
-provider: Divisi 2 — Katalog & Inventaris
-status: MOCK_READY
----
-# API Contract SUB-02: Katalog & Reservasi Stok Aset
-
-## Target Bisnis
-Mengelola barang di `db_subweb_aset` dan melayani permintaan cek & reservasi stok dari `SUB-03`.
-
-- `GET /api/v1/assets/katalog` → Status **`MOCK_READY`** (JSON Dummy siap dipakai UI/FE & K10)
-- `POST /api/v1/assets/{assetId}/reserve` → Status **`DRAFT`**
-MD,
-            '02_API-Contracts/SUB-03-Peminjaman-Layanan.md' => <<<'MD'
----
-subweb: SUB-03
-provider: Divisi 3 — Peminjaman & Layanan
-status: MOCK_READY
----
-# API Contract SUB-03: Peminjaman Aset Lintas Divisi
-
-## Ketergantungan API
-- Mengonsumsi **SUB-01** (`GET /api/v1/sdm/karyawan/{nip}/akses`) untuk validasi hak peminjam & daftar approver unit.
-- Mengonsumsi **SUB-02** (`GET /api/v1/assets/katalog`) untuk menampilkan stok barang tanpa duplikasi tabel aset.
-MD,
-            '03_Estafet-Divisi/01-Catatan-Estafet-Divisi.md' => <<<'MD'
----
-type: handoff-ledger
-audience: Semua Angkatan (K10 -> K11 -> K12)
----
-# Catatan Estafet Proyek Antar Angkatan
-
-> [!info] Prinsip Project-Based Learning
-> Proyek ini dirancang modular agar kapan pun suatu angkatan selesai, divisi atau adik kelas berikutnya bisa langsung melanjutkan dari titik terakhir melalui catatan Vault ini.
-
-- **Sudah Live**: `SUB-01` endpoint resolusi peran karyawan (`PR #11`), `SUB-02` katalog aset dasar (`PR #15`), `SUB-03` simpan pengajuan (`PR #20`).
-- **Masih Menggunakan Dummy JSON (`MOCK_READY`)**: Daftar approver unit (`SUB-01`) & form pengajuan pinjam pakai katalog dummy (`SUB-03`).
-- **Prioritas Lanjut**: Selesaikan kesepakatan error format `OUT_OF_STOCK` pada `api-4` (`SUB-02` ↔ `SUB-03`).
+Gunakan poin di bawah ini saat Sprint Offline Akhir Bulan sebagai bahan serah terima tim:
+- **Periode Sprint**: Minggu ke-1 s/d Minggu ke-4
+- **Target Bisnis yang Tercapai**: Fitur inti yang sudah lolos ke status `DONE`
+- **Hambatan & Utang Teknis (*Tech Debt*)**: Bug terbuka, endpoint yang masih dummy, atau konfigurasi environment yang perlu dilanjutkan bulan depan.
+- **Rekomendasi Materi Penguatan**: Topik di Portal Belajar yang perlu diulang bersama di pertemuan berikutnya.
 MD,
         ];
     }

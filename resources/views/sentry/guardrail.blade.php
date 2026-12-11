@@ -27,10 +27,63 @@
         </div>
         <div class="shrink-0 flex flex-col items-start lg:items-end gap-1.5">
             <span class="font-mono text-xs bg-slate-50 border border-slate-200 text-slate-700 px-3 py-1.5 rounded-xl">
-                Repo Utama: {{ $project->github_repo }}
+                Repo Resmi Projek: {{ $project->github_repo }}
             </span>
         </div>
     </div>
+
+    <!-- KONEKTIVITAS REPOSITORI RESMI GITHUB (PARITAS MAJASTIC SENTRY ASLI) -->
+    @if ($isInternal)
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-sm font-bold text-slate-900">Konektivitas Repositori Resmi GitHub</h2>
+                        <span class="font-mono text-[11px] px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
+                            {{ $project->github_repo }}
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500">
+                        Menguji koneksi live ke repositori resmi projek (1 projek = 1 repo) serta mengecek izin token <code class="font-mono text-slate-700">GITHUB_PAT</code>.
+                    </p>
+                </div>
+
+                <form action="{{ route('eskul.guardrail.test-connection') }}" method="POST" class="shrink-0">
+                    @csrf
+                    <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition shadow-xs cursor-pointer">
+                        <span>Uji Koneksi GitHub</span>
+                    </button>
+                </form>
+            </div>
+
+            @if ($connectionResult)
+                @php
+                    $connCls = !empty($connectionResult['success'])
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                        : (!empty($connectionResult['is_simulated'])
+                            ? 'bg-amber-50 border-amber-200 text-amber-950'
+                            : 'bg-rose-50 border-rose-200 text-rose-950');
+                @endphp
+                <div class="rounded-xl border {{ $connCls }} p-4 text-xs space-y-1.5">
+                    <div class="font-bold">
+                        @if(!empty($connectionResult['success']))
+                            ✅ Koneksi Live GitHub Berhasil
+                        @elseif(!empty($connectionResult['is_simulated']))
+                            ⚠️ Mode Simulasi Aktif
+                        @else
+                            ❌ Koneksi GitHub Gagal
+                        @endif
+                    </div>
+                    <p>{{ $connectionResult['message'] ?? $connectionResult['error'] ?? '' }}</p>
+                    @if(empty($connectionResult['success']))
+                        <p class="text-[11px] opacity-80 pt-1">
+                            <strong>Cara setting:</strong> Pasang <code class="font-mono bg-white/70 px-1 rounded">GITHUB_PAT=ghp_...</code> (scope <code class="font-mono">repo</code>) di <code class="font-mono bg-white/70 px-1 rounded">.env</code> atau Environment Variables Vercel.
+                        </p>
+                    @endif
+                </div>
+            @endif
+        </div>
+    @endif
 
     <!-- FILTER DIVISI -->
     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-2">
@@ -193,7 +246,12 @@
 
     <!-- LAPISAN 2 PER DIVISI -->
     <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
-        <h2 class="text-base font-bold text-slate-900">Lapisan 2: Penyesuaian Repo &amp; Pengecualian per Divisi</h2>
+        <div>
+            <h2 class="text-base font-bold text-slate-900">Lapisan 2: Pengecualian &amp; Kunci File per Divisi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Seluruh divisi dalam projek ini memakai 1 repo resmi (<code class="font-mono text-slate-700">{{ $project->github_repo }}</code>) dengan branch masing-masing.
+            </p>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @foreach ($visibleDivisions as $div)
                 @php $rules = $effectiveRulesByGroup[$div->id]; @endphp
@@ -203,17 +261,10 @@
                             <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-xs font-bold">{{ $div->code }}</span>
                             <h3 class="text-sm font-bold text-slate-900">{{ $div->name }}</h3>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-1 font-mono">Repo: <strong>{{ $rules['repo'] }}</strong></div>
+                        <div class="text-[11px] text-slate-500 mt-1 font-mono">Repo: <strong>{{ $rules['repo'] }}</strong> &bull; Branch: <strong>{{ $div->repo_branch ?: 'main' }}</strong></div>
                     </div>
 
                     @if ($isInternal)
-                        <form action="{{ route('eskul.guardrail.group.rules', $div->id) }}" method="POST" class="flex gap-2">
-                            @csrf
-                            <input type="hidden" name="action" value="set_repo">
-                            <input type="text" name="github_repo" value="{{ $div->github_repo ?? '' }}" placeholder="Repo khusus divisi (opsional)" class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono">
-                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold cursor-pointer">Set Repo</button>
-                        </form>
-
                         <form action="{{ route('eskul.guardrail.group.rules', $div->id) }}" method="POST" class="flex gap-1.5">
                             @csrf
                             <input type="hidden" name="action" value="add_allowed">

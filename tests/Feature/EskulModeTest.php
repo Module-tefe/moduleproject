@@ -415,4 +415,61 @@ class EskulModeTest extends TestCase
             ->assertSee('Kelola Semua Projek')
             ->assertSee('guru@majastic.smk');
     }
+
+    public function test_official_single_repo_pr_enforcement_diagnostics_and_shared_obsidian_vault(): void
+    {
+        $this->seed(SentrySeeder::class);
+        $project = SentryProject::firstOrFail();
+        $sub1 = SentryDivision::where('project_id', $project->id)->where('code', 'SUB-01')->firstOrFail();
+        $task = SentryTask::where('project_id', $project->id)->where('division_id', $sub1->id)->firstOrFail();
+
+        // 1) Siswa dilarang setor PR dari repo di luar repositori resmi projek
+        $this->loginAs('hanan@majastic.tefa', 'majastic123')->assertRedirect(route('eskul.index'));
+        $this->post("/eskul/tasks/{$task->id}/submit-pr", [
+            'github_pr_url' => 'https://github.com/akun-asing/repo-palsu/pull/15',
+        ])->assertSessionHas('sentry_error');
+
+        // 2) PR yang FAILED (menyentuh .env pada simulasi #404) tetap tercatat FAILED dan tidak naik ke REVIEW
+        $this->post("/eskul/tasks/{$task->id}/submit-pr", [
+            'github_pr_url' => '#404',
+        ])->assertSessionHas('sentry_error');
+        $task->refresh();
+        $this->assertSame('FAILED', $task->integrity_check['status']);
+        $this->assertNotSame('REVIEW', $task->status);
+        $this->post('/eskul/logout');
+
+        // 3) Mentor (.smk/.internal) uji koneksi GitHub, normalisasi URL .git menjadi owner/repo, dan apply 1 Obsidian Vault ke semua projek
+        SentryUser::create([
+            'email' => 'guru@majastic.smk',
+            'password' => 'smk123',
+            'is_active' => true,
+        ]);
+        $this->loginAs('guru@majastic.smk', 'smk123')->assertRedirect(route('eskul.index'));
+
+        $this->post('/eskul/guardrail/test-connection')
+            ->assertSessionHas('guardrail_connection_result');
+
+        $this->put('/eskul/project', [
+            'name' => $project->name,
+            'status' => 'ACTIVE',
+            'github_repo' => 'https://github.com/Module-tefe/tefa-core.git',
+        ])->assertSessionHas('sentry_success');
+        $project->refresh();
+        $this->assertSame('Module-tefe/tefa-core', $project->github_repo);
+
+        // Vault Obsidian bawaan berisi proses bisnis & standar coding serta bisa diterapkan ke semua projek
+        $this->get('/eskul/obsidian')
+            ->assertStatus(200)
+            ->assertSee('01-Alur-Proses-Bisnis-Umum.md')
+            ->assertSee('01-Aturan-GitHub-Branch-dan-Commit.md');
+
+        $this->put('/eskul/obsidian/config', [
+            'obsidian_github_repo' => 'https://github.com/Module-tefe/obsidian-standar.git',
+            'obsidian_branch' => 'main',
+            'apply_all_projects' => '1',
+        ])->assertRedirect(route('eskul.obsidian', ['sync' => 1]));
+
+        $project->refresh();
+        $this->assertSame('Module-tefe/obsidian-standar', $project->obsidian_github_repo);
+    }
 }

@@ -19,9 +19,9 @@
                         {{ $vaultIndex['source'] === 'github' ? 'Live GitHub: ' . $vaultIndex['repo'] : 'Vault Standar (' . $vaultIndex['repo'] . ')' }}
                     </span>
                 </div>
-                <h1 class="text-base font-bold text-slate-900 mt-1">Dokumentasi &amp; Estafet Pengetahuan ({{ $project->name }})</h1>
+                <h1 class="text-base font-bold text-slate-900 mt-1">Vault Pengetahuan Standar — Proses Bisnis &amp; Aturan Koding</h1>
                 <p class="text-xs text-slate-500">
-                    Catatan proyek dibaca langsung dari repository GitHub Vault (<code class="font-mono">.md</code>) lengkap dengan <code class="font-mono">[[Wikilinks]]</code>, Callout, dan YAML Frontmatter.
+                    Arsitektur <strong>Satu Vault untuk Semua Projek</strong> berisi SOP proses bisnis, alur Git/PR, standar koding Laravel, dan estafet tim (detail Use Case &amp; API Contract dikelola di tab masing-masing projek).
                 </p>
             </div>
 
@@ -48,7 +48,7 @@
                 @csrf
                 @method('PUT')
                 <div class="md:col-span-5">
-                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Repo GitHub Public Vault (owner/repo atau URL)</label>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Repo GitHub Vault Bersama (owner/repo atau URL)</label>
                     <input type="text" name="obsidian_github_repo" value="{{ $project->obsidian_github_repo }}" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-mono" required>
                 </div>
                 <div class="md:col-span-2">
@@ -63,6 +63,13 @@
                     <button type="submit" class="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold py-1.5 rounded-xl cursor-pointer">
                         Hubungkan
                     </button>
+                </div>
+                <div class="md:col-span-12 pt-1">
+                    <input type="hidden" name="apply_all_projects" value="0">
+                    <label class="inline-flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
+                        <input type="checkbox" name="apply_all_projects" value="1" checked class="rounded border-slate-300 text-purple-600">
+                        <span>Terapkan ke <strong>semua projek</strong> (Arsitektur Satu Vault untuk Semua)</span>
+                    </label>
                 </div>
             </form>
         @endif

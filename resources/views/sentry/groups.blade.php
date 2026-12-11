@@ -292,11 +292,11 @@
                 </div>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo GitHub Starter</label>
-                <input type="text" name="github_repo" value="{{ $project->github_repo }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo GitHub Resmi Projek (1 Repo/Projek)</label>
+                <input type="text" name="github_repo" value="{{ $project->github_repo }}" placeholder="owner/repo atau https://github.com/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo Vault Obsidian</label>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo Vault Obsidian Bersama</label>
                 <input type="text" name="obsidian_github_repo" value="{{ $project->obsidian_github_repo }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
             </div>
             <div class="flex justify-end gap-2 pt-2">

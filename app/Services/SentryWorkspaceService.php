@@ -360,11 +360,8 @@ class SentryWorkspaceService
 
     public function divisionRepo(SentryProject $project, ?SentryDivision $division = null): string
     {
-        if ($division && ! empty($division->github_repo)) {
-            return trim($division->github_repo);
-        }
-
-        return (string) ($project->github_repo ?: 'TefaMajastic/starter-core');
+        return GuardrailService::normalizeGithubRepo($project->github_repo)
+            ?? (trim((string) $project->github_repo) ?: 'TefaMajastic/starter-core');
     }
 
     public function appendHistory(SentryProject $project, array $data): SentryHistory

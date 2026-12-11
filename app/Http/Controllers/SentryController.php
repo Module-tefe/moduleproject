@@ -305,15 +305,27 @@ class SentryController extends Controller
         $baseSlug = Str::slug($validated['name']);
         $slug = $baseSlug . '-' . Str::lower(Str::random(4));
 
+        $normalizedRepo = GuardrailService::normalizeGithubRepo($validated['github_repo']);
+        if (! $normalizedRepo) {
+            return back()->withInput()->withErrors(['github_repo' => 'Format repo GitHub tidak valid. Gunakan "owner/repo" atau URL GitHub yang sah.']);
+        }
+        if (($org = trim((string) config('services.github.org', ''))) !== '' && ! str_starts_with(strtolower($normalizedRepo), strtolower($org) . '/')) {
+            return back()->withInput()->withErrors(['github_repo' => "Repo proyek wajib berada di organisasi GitHub resmi ({$org}/... )."]);
+        }
+
+        $obsidianRepo = ! empty($validated['obsidian_github_repo'])
+            ? (GuardrailService::normalizeGithubRepo($validated['obsidian_github_repo']) ?? trim($validated['obsidian_github_repo']))
+            : null;
+
         $project = SentryProject::create([
             'name' => trim($validated['name']),
             'slug' => $slug,
             'description' => trim((string) ($validated['description'] ?? '')),
             'status' => $validated['status'],
             'multi_division_mode' => $request->boolean('multi_division_mode', true),
-            'github_repo' => trim($validated['github_repo']),
+            'github_repo' => $normalizedRepo,
             'protected_files' => SentryWorkspaceService::DEFAULT_PROTECTED_FILES,
-            'obsidian_github_repo' => trim((string) ($validated['obsidian_github_repo'] ?? '')) ?: null,
+            'obsidian_github_repo' => $obsidianRepo,
             'obsidian_branch' => 'main',
             'obsidian_root_path' => '',
             'master_tables' => [],
@@ -392,8 +404,18 @@ class SentryController extends Controller
                 $project->mentor_user_id = $mentor->id;
             }
         }
-        $project->github_repo = trim($validated['github_repo']);
-        $project->obsidian_github_repo = trim((string) ($validated['obsidian_github_repo'] ?? '')) ?: null;
+        $normalizedRepo = GuardrailService::normalizeGithubRepo($validated['github_repo']);
+        if (! $normalizedRepo) {
+            return back()->with('sentry_error', 'Format repo GitHub tidak valid. Gunakan "owner/repo" atau URL GitHub resmi.');
+        }
+        if (($org = trim((string) config('services.github.org', ''))) !== '' && ! str_starts_with(strtolower($normalizedRepo), strtolower($org) . '/')) {
+            return back()->with('sentry_error', "Repo proyek wajib berada di organisasi GitHub resmi ({$org}/...).");
+        }
+
+        $project->github_repo = $normalizedRepo;
+        $project->obsidian_github_repo = ! empty($validated['obsidian_github_repo'])
+            ? (GuardrailService::normalizeGithubRepo($validated['obsidian_github_repo']) ?? trim($validated['obsidian_github_repo']))
+            : null;
         $project->save();
 
         return back()->with('sentry_success', "Pengaturan proyek \"{$project->name}\" diperbarui.");
@@ -613,20 +635,26 @@ class SentryController extends Controller
         $division = $task->division_id ? SentryDivision::find($task->division_id) : null;
         $prInput = trim($validated['github_pr_url']);
         $prSummary = trim((string) ($validated['pr_summary'] ?? ''));
-        $repo = $this->workspace->divisionRepo($project, $division);
+        $officialRepo = $this->workspace->divisionRepo($project, $division);
 
         if (preg_match('/github\.com\/([^\/]+\/[^\/]+)\/pull\/(\d+)/i', $prInput, $m)) {
-            $repo = $m[1];
+            $submittedRepo = GuardrailService::normalizeGithubRepo($m[1]) ?? trim($m[1]);
+            if (strtolower($submittedRepo) !== strtolower($officialRepo)) {
+                return back()->with(
+                    'sentry_error',
+                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi projek ({$officialRepo}), bukan {$submittedRepo}."
+                );
+            }
             $prNumber = (int) $m[2];
-            $prUrl = $prInput;
+            $prUrl = "https://github.com/{$officialRepo}/pull/{$prNumber}";
         } else {
             $prNumber = max(1, (int) preg_replace('/\D+/', '', $prInput) ?: 21);
-            $prUrl = "https://github.com/{$repo}/pull/{$prNumber}";
+            $prUrl = "https://github.com/{$officialRepo}/pull/{$prNumber}";
         }
 
         $protectedFiles = $this->workspace->effectiveProtectedFiles($project, $division);
         $allowedFiles = $this->workspace->divisionAllowedFiles($division);
-        $integrity = $this->guardrail->inspectPullRequest($repo, $prNumber, $protectedFiles, $allowedFiles);
+        $integrity = $this->guardrail->inspectPullRequest($officialRepo, $prNumber, $protectedFiles, $allowedFiles);
 
         $task->github_pr_url = $prUrl;
         $task->pr_number = $prNumber;
@@ -636,7 +664,9 @@ class SentryController extends Controller
         $task->division_verified_by_user_id = null;
         $task->division_verified_at = null;
         $task->integrity_check = $integrity;
-        $task->status = 'REVIEW';
+        if (($integrity['status'] ?? 'FAILED') !== 'FAILED') {
+            $task->status = 'REVIEW';
+        }
         $task->blocker_note = null;
         $task->last_updated_at = now();
         $task->save();
@@ -1192,21 +1222,29 @@ class SentryController extends Controller
             'obsidian_github_repo' => ['required', 'string', 'max:180'],
             'obsidian_branch' => ['required', 'string', 'max:60'],
             'obsidian_root_path' => ['nullable', 'string', 'max:150'],
+            'apply_all_projects' => ['nullable', 'boolean'],
         ]);
 
-        $repoInput = trim($validated['obsidian_github_repo']);
-        if (preg_match('/github\.com\/([^\/]+\/[^\/\s]+)/i', $repoInput, $m)) {
-            $repoInput = preg_replace('/\.git$/', '', $m[1]);
-        }
+        $repoInput = GuardrailService::normalizeGithubRepo($validated['obsidian_github_repo'])
+            ?? trim($validated['obsidian_github_repo']);
 
-        $project->update([
+        $payload = [
             'obsidian_github_repo' => $repoInput,
             'obsidian_branch' => trim($validated['obsidian_branch']),
             'obsidian_root_path' => trim((string) ($validated['obsidian_root_path'] ?? ''), '/'),
-        ]);
+        ];
+
+        $applyAll = $request->boolean('apply_all_projects', true);
+        if ($applyAll) {
+            SentryProject::query()->update($payload);
+            $msg = "Vault Obsidian terpadu \"{$repoInput}\" berhasil diterapkan ke seluruh projek.";
+        } else {
+            $project->update($payload);
+            $msg = "Vault Obsidian berhasil dihubungkan ke repo GitHub \"{$repoInput}\".";
+        }
 
         return redirect()->route('eskul.obsidian', ['sync' => 1])
-            ->with('sentry_success', "Vault Obsidian berhasil dihubungkan ke repo GitHub \"{$repoInput}\".");
+            ->with('sentry_success', $msg);
     }
 
     // =========================================================
@@ -1276,10 +1314,22 @@ class SentryController extends Controller
             'visibleDivisions' => $visibleDivisions,
             'groupFilter' => $groupFilter,
             'checkResult' => $checkResult,
+            'connectionResult' => session('guardrail_connection_result'),
             'prTasksByGroup' => $prTasksByGroup,
             'groupSummaries' => $groupSummaries,
             'effectiveRulesByGroup' => $effectiveRulesByGroup,
         ]);
+    }
+
+    public function testGithubConnection(Request $request)
+    {
+        $this->requireInternal($request);
+        $project = $this->ctxProject($request);
+
+        $officialRepo = $this->workspace->divisionRepo($project);
+        $diag = $this->guardrail->testRepositoryConnection($officialRepo);
+
+        return back()->with('guardrail_connection_result', $diag);
     }
 
     public function runGuardrailCheck(Request $request)
@@ -1295,11 +1345,17 @@ class SentryController extends Controller
             ? $project->divisions()->where('id', (int) $validated['group_id'])->first()
             : null;
 
-        $repo = $this->workspace->divisionRepo($project, $division);
+        $officialRepo = $this->workspace->divisionRepo($project, $division);
         $input = trim($validated['pr_input']);
 
         if (preg_match('/github\.com\/([^\/]+\/[^\/]+)\/pull\/(\d+)/i', $input, $m)) {
-            $repo = $m[1];
+            $submittedRepo = GuardrailService::normalizeGithubRepo($m[1]) ?? trim($m[1]);
+            if (strtolower($submittedRepo) !== strtolower($officialRepo)) {
+                return back()->with(
+                    'sentry_error',
+                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi projek ({$officialRepo}), bukan {$submittedRepo}."
+                );
+            }
             $prNumber = (int) $m[2];
         } else {
             $prNumber = max(1, (int) preg_replace('/\D+/', '', $input) ?: 1);
@@ -1308,10 +1364,10 @@ class SentryController extends Controller
         $protectedFiles = $this->workspace->effectiveProtectedFiles($project, $division);
         $allowedFiles = $this->workspace->divisionAllowedFiles($division);
 
-        $result = $this->guardrail->inspectPullRequest($repo, $prNumber, $protectedFiles, $allowedFiles);
+        $result = $this->guardrail->inspectPullRequest($officialRepo, $prNumber, $protectedFiles, $allowedFiles);
         $result['group_id'] = $division?->id;
         $result['group_label'] = $division ? "{$division->code} — {$division->name}" : 'Aturan Global Proyek';
-        $result['repo'] = $repo;
+        $result['repo'] = $officialRepo;
         $result['pr_number'] = $prNumber;
 
         return back()->with('guardrail_last_result', $result);
@@ -1357,18 +1413,9 @@ class SentryController extends Controller
         $division = $project->divisions()->where('id', $divisionId)->firstOrFail();
 
         $validated = $request->validate([
-            'action' => ['required', 'in:set_repo,add_allowed,add_extra'],
-            'github_repo' => ['nullable', 'string', 'max:180'],
-            'filename' => ['nullable', 'string', 'max:180'],
+            'action' => ['required', 'in:add_allowed,add_extra'],
+            'filename' => ['required', 'string', 'max:180'],
         ]);
-
-        if ($validated['action'] === 'set_repo') {
-            $repo = trim((string) ($validated['github_repo'] ?? ''));
-            $division->github_repo = $repo !== '' ? $repo : null;
-            $division->save();
-
-            return back()->with('sentry_success', "Target repo {$division->code} diperbarui.");
-        }
 
         $file = trim((string) ($validated['filename'] ?? ''));
         if ($file === '') {

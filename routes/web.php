@@ -138,6 +138,7 @@ Route::prefix('eskul')->name('eskul.')->group(function () {
 
         // Pengaturan Guardrail Sekunder (.internal)
         Route::get('/guardrail', [SentryController::class, 'guardrail'])->name('guardrail');
+        Route::post('/guardrail/test-connection', [SentryController::class, 'testGithubConnection'])->name('guardrail.test-connection');
         Route::post('/guardrail/check', [SentryController::class, 'runGuardrailCheck'])->name('guardrail.check');
         Route::post('/guardrail/files', [SentryController::class, 'addProtectedFile'])->name('guardrail.files.add');
         Route::delete('/guardrail/files', [SentryController::class, 'removeProtectedFile'])->name('guardrail.files.remove');

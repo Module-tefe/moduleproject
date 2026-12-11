@@ -120,12 +120,12 @@
 
         <div class="grid grid-cols-2 gap-3">
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo GitHub Kode *</label>
-                <input type="text" name="github_repo" value="TefaMajastic/starter-core" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo GitHub Resmi Projek *</label>
+                <input type="text" name="github_repo" placeholder="Module-tefe/nama-repo atau URL GitHub" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
             </div>
             <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo Vault Obsidian (Opsional)</label>
-                <input type="text" name="obsidian_github_repo" placeholder="majastic/obsidian-vault" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Repo Vault Obsidian Bersama (Opsional)</label>
+                <input type="text" name="obsidian_github_repo" placeholder="Module-tefe/obsidian-vault" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono">
             </div>
         </div>
 

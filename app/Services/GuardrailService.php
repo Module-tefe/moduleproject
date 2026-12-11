@@ -7,12 +7,125 @@ use Illuminate\Support\Facades\Http;
 class GuardrailService
 {
     /**
+     * Normalisasi input repo GitHub (mendukung "owner/repo" maupun URL penuh ".git").
+     */
+    public static function normalizeGithubRepo(?string $input): ?string
+    {
+        $raw = trim((string) $input);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('/github\.com[:\/]+([^\/\s]+\/[^\/\s#?]+)/i', $raw, $m)) {
+            $raw = $m[1];
+        }
+
+        $raw = trim($raw, '/');
+        $raw = preg_replace('/\.git$/i', '', $raw) ?? $raw;
+
+        if (! preg_match('/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/', $raw)) {
+            return null;
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Menguji konektivitas repositori GitHub & izin GITHUB_PAT (selaras dengan /api/github/test-connection).
+     */
+    public function testRepositoryConnection(string $repo): array
+    {
+        $cleanRepo = self::normalizeGithubRepo($repo) ?? trim($repo);
+
+        if (str_starts_with($cleanRepo, 'TefaMajastic/')) {
+            return [
+                'success' => false,
+                'is_simulated' => true,
+                'repo' => $cleanRepo,
+                'message' => "Mode Simulasi Aktif: Projek masih memakai repositori demo \"{$cleanRepo}\". Ganti ke repositori resmi organisasi GitHub kamu pada Pengaturan Projek.",
+            ];
+        }
+
+        $token = (string) config('services.github.pat', '');
+        if ($token === '') {
+            return [
+                'success' => false,
+                'is_simulated' => true,
+                'repo' => $cleanRepo,
+                'message' => 'Token GITHUB_PAT belum diatur di .env atau Vercel. Repo private tidak dapat dibaca dan repo public dibatasi rate-limit GitHub.',
+            ];
+        }
+
+        try {
+            $response = Http::withHeaders([
+                'Authorization' => "Bearer {$token}",
+                'Accept' => 'application/vnd.github.v3+json',
+                'User-Agent' => 'Majastic-Sentry-Diagnostic',
+            ])->timeout(6)->get("https://api.github.com/repos/{$cleanRepo}");
+
+            $remaining = $response->header('x-ratelimit-remaining');
+            $limit = $response->header('x-ratelimit-limit');
+
+            if ($response->successful()) {
+                $data = $response->json() ?? [];
+                $visibility = ! empty($data['private']) ? 'private repository' : 'public repository';
+                $fullName = $data['full_name'] ?? $cleanRepo;
+                $defaultBranch = $data['default_branch'] ?? 'main';
+
+                return [
+                    'success' => true,
+                    'is_simulated' => false,
+                    'is_private' => (bool) ($data['private'] ?? false),
+                    'repo' => $fullName,
+                    'default_branch' => $defaultBranch,
+                    'rate_limit_remaining' => $remaining,
+                    'rate_limit_total' => $limit,
+                    'message' => "Terhubung secara live ke {$visibility} \"{$fullName}\" (branch: {$defaultBranch}). Kuota API tersisa: " . ($remaining ?: '5000') . '/' . ($limit ?: '5000') . '.',
+                ];
+            }
+
+            if ($response->status() === 401) {
+                return [
+                    'success' => false,
+                    'is_simulated' => false,
+                    'repo' => $cleanRepo,
+                    'error' => 'Token GitHub tidak valid atau kedaluwarsa (HTTP 401 Unauthorized). Harap perbarui GITHUB_PAT.',
+                ];
+            }
+
+            if ($response->status() === 404) {
+                return [
+                    'success' => false,
+                    'is_simulated' => false,
+                    'repo' => $cleanRepo,
+                    'error' => "Repositori \"{$cleanRepo}\" tidak ditemukan atau GITHUB_PAT tidak memiliki akses scope 'repo' ke repositori ini (HTTP 404 Not Found).",
+                ];
+            }
+
+            return [
+                'success' => false,
+                'is_simulated' => false,
+                'repo' => $cleanRepo,
+                'error' => "Koneksi GitHub menghasilkan HTTP {$response->status()}.",
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'success' => false,
+                'is_simulated' => false,
+                'repo' => $cleanRepo,
+                'error' => 'Gagal menghubungi server GitHub: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
      * Memeriksa integritas Pull Request terhadap daftar file arsitektur terproteksi (Lapisan 1 + Lapisan 2).
      * Mendukung pengecualian resmi per kelompok ($allowedFiles), live GitHub API, serta simulasi dummy.
      */
     public function inspectPullRequest(string $repo, int $prNumber, array $protectedFiles, array $allowedFiles = []): array
     {
         $checkedAt = now()->toIso8601String();
+        $repo = self::normalizeGithubRepo($repo) ?? trim($repo);
 
         // Jika menggunakan repo dummy bawaan, langsung jalankan simulasi deterministik yang edukatif
         if (str_starts_with($repo, 'TefaMajastic/')) {
@@ -23,7 +136,7 @@ class GuardrailService
             'Accept' => 'application/vnd.github.v3+json',
             'User-Agent' => 'Majastic-Sentry-Guardrail-Laravel',
         ];
-        if ($token = config('services.github.pat', env('GITHUB_PAT'))) {
+        if ($token = config('services.github.pat')) {
             $headers['Authorization'] = "Bearer {$token}";
         }
 
@@ -40,7 +153,18 @@ class GuardrailService
                         'exempted_files' => [],
                         'changed_files' => [],
                         'checked_at' => $checkedAt,
-                        'message' => "PR #{$prNumber} tidak ditemukan di repositori \"{$repo}\". Jika private, pasang GITHUB_PAT di .env.",
+                        'message' => "PR #{$prNumber} tidak ditemukan di repositori \"{$repo}\". Jika private, pastikan GITHUB_PAT (scope 'repo') terpasang di .env / Vercel.",
+                    ];
+                }
+
+                if (in_array($response->status(), [401, 403], true)) {
+                    return [
+                        'status' => 'FAILED',
+                        'violated_files' => [],
+                        'exempted_files' => [],
+                        'changed_files' => [],
+                        'checked_at' => $checkedAt,
+                        'message' => 'Akses GitHub ditolak (HTTP 401/403). Pastikan GITHUB_PAT valid dan memiliki izin akses ke repositori organisasi/private ini.',
                     ];
                 }
 

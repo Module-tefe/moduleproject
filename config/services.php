@@ -41,4 +41,15 @@ return [
         'secret_key' => env('SUPABASE_SECRET_KEY'),
     ],
 
+    'github' => [
+        'pat' => env('GITHUB_PAT'),
+        'org' => env('GITHUB_ORG'),
+    ],
+
+    'obsidian' => [
+        'repo' => env('OBSIDIAN_VAULT_REPO', 'majastic/obsidian-vault-k11'),
+        'branch' => env('OBSIDIAN_VAULT_BRANCH', 'main'),
+        'root_path' => env('OBSIDIAN_VAULT_PATH', ''),
+    ],
+
 ];
