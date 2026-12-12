@@ -58,6 +58,12 @@ class SentryUser extends Model
         });
     }
 
+    public function scopeTefaAccounts($query)
+    {
+        return $query->whereRaw("LOWER(email) NOT LIKE '%.internal'")
+            ->whereRaw("LOWER(email) NOT LIKE '%.smk'");
+    }
+
     public function isInternal(): bool
     {
         return static::isInternalEmail((string) $this->email);

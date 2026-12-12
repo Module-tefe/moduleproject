@@ -34,18 +34,12 @@ class SentryAuthenticate
             abort(403, 'Akses Ditolak: Akun .tefa terisolasi hanya untuk proyek yang ditugaskan.');
         }
 
-        if ($user->isTefa() && ! $context['project']) {
-            $this->workspace->setCurrentUser(null);
-
-            return redirect()->route('eskul.login')
-                ->withErrors(['email' => 'Akun .tefa kamu belum ditautkan ke proyek aktif mana pun. Konfirmasi dengan Mentor (.internal).']);
-        }
-
         $membership = $context['membership'];
+        $needsWaitingGate = $user->isTefa()
+            && (! $context['project'] || ! $membership || $membership->needsOnboarding());
+
         if (
-            $user->isTefa()
-            && $membership
-            && $membership->needsOnboarding()
+            $needsWaitingGate
             && ! $request->routeIs('eskul.onboarding*', 'eskul.logout', 'eskul.password.update')
         ) {
             return redirect()->route('eskul.onboarding');

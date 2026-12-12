@@ -157,67 +157,32 @@ class SentryController extends Controller
     public function onboardingPage(Request $request)
     {
         $user = $this->ctxUser($request);
-        $project = $this->ctxProject($request);
+        $project = $request->attributes->get('sentryProject');
         $membership = $this->ctxMembership($request);
 
-        if ($user->isInternal() || ! $membership || ! $membership->needsOnboarding()) {
+        if ($user->isInternal() || ($project && $membership && ! $membership->needsOnboarding())) {
             return redirect()->route('eskul.index');
         }
-
-        $devRoles = $project->available_dev_roles ?: SentryWorkspaceService::DEFAULT_DEV_ROLES;
 
         return view('sentry.onboarding', [
             'user' => $user,
             'project' => $project,
-            'devRoles' => $devRoles,
+            'membership' => $membership,
         ]);
     }
 
     public function onboardingStore(Request $request)
     {
         $user = $this->ctxUser($request);
-        $project = $this->ctxProject($request);
+        $project = $request->attributes->get('sentryProject');
         $membership = $this->ctxMembership($request);
 
-        if ($user->isInternal() || ! $membership || ! $membership->needsOnboarding()) {
+        if ($user->isInternal() || ($project && $membership && ! $membership->needsOnboarding())) {
             return redirect()->route('eskul.index');
         }
 
-        $devRoles = $project->available_dev_roles ?: SentryWorkspaceService::DEFAULT_DEV_ROLES;
-
-        $validated = $request->validate([
-            'role' => ['required', 'string', 'max:64'],
-            'new_password' => ['nullable', 'string', 'min:6', 'max:80', 'confirmed'],
-        ], [
-            'role.required' => 'Pilih salah satu role dev pada proyek ini.',
-            'new_password.min' => 'Password baru minimal 6 karakter.',
-            'new_password.confirmed' => 'Konfirmasi password baru tidak cocok.',
-        ]);
-
-        $chosenRole = strtoupper(trim($validated['role']));
-        if (! in_array($chosenRole, $devRoles, true)) {
-            return back()->withErrors(['role' => 'Role yang dipilih tidak tersedia pada proyek ini.']);
-        }
-
-        $membership->role = $chosenRole;
-        $membership->save();
-
-        if (! empty($validated['new_password'])) {
-            $user->password = Hash::make(trim($validated['new_password']));
-            $user->password_changed_at = now();
-            $user->save();
-        }
-
-        $this->workspace->appendHistory($project, [
-            'user_id' => $user->id,
-            'event_type' => 'MEMBER_ONBOARDED',
-            'title' => "{$user->displayName()} memilih role {$chosenRole}",
-            'detail' => "Akun {$user->email} menyelesaikan onboarding pada {$project->name}.",
-            'meta' => $chosenRole,
-        ]);
-
-        return redirect()->route('eskul.index')
-            ->with('sentry_success', "Role {$chosenRole} tersimpan. Selamat bergabung di {$project->name}!");
+        return redirect()->route('eskul.onboarding')
+            ->with('sentry_error', 'Penempatan kelompok & role dilakukan oleh Mentor / Guru (.internal / .smk).');
     }
 
     public function updateOwnPassword(Request $request)
@@ -364,7 +329,7 @@ class SentryController extends Controller
             abort(403, 'Akses Ditolak: Kamu tidak terdaftar pada proyek tersebut.');
         }
 
-        if ($user->isTefa() && $context['membership'] && $context['membership']->needsOnboarding()) {
+        if ($user->isTefa() && (! $context['membership'] || $context['membership']->needsOnboarding())) {
             return redirect()->route('eskul.onboarding');
         }
 
@@ -466,14 +431,15 @@ class SentryController extends Controller
         $divisions = $project->divisions()->orderBy('id')->get();
         $validDivisionIds = $divisions->pluck('id')->all();
 
-        $defaultDivision = ($user->isTefa() && $membership?->division_id)
-            ? (string) $membership->division_id
-            : 'ALL';
-
-        $requestedGroup = (string) $request->query('group', $defaultDivision);
-        $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
-            ? (int) $requestedGroup
-            : 'ALL';
+        if ($user->isTefa() && $membership?->division_id) {
+            $groupFilter = (int) $membership->division_id;
+            $divisions = $divisions->where('id', $groupFilter)->values();
+        } else {
+            $requestedGroup = (string) $request->query('group', 'ALL');
+            $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
+                ? (int) $requestedGroup
+                : 'ALL';
+        }
 
         $userFilter = $request->query('user', 'ALL');
         $useCaseFilter = $request->query('use_case', 'ALL');
@@ -481,10 +447,15 @@ class SentryController extends Controller
         $roleFilter = $request->query('role_hint', 'ALL');
         $onlyMine = $request->boolean('mine', false);
 
-        $members = SentryProjectMembership::with(['user', 'division'])
+        $membersQuery = SentryProjectMembership::with(['user', 'division'])
             ->where('project_id', $project->id)
-            ->where('is_active', true)
-            ->get();
+            ->where('is_active', true);
+
+        if ($user->isTefa() && $membership?->division_id) {
+            $membersQuery->where('division_id', (int) $membership->division_id);
+        }
+
+        $members = $membersQuery->get();
 
         $tasksQuery = SentryTask::with(['division', 'useCase', 'apiContract', 'assignee', 'divisionVerifier'])
             ->where('project_id', $project->id);
@@ -521,6 +492,11 @@ class SentryController extends Controller
         $activeSprint = $sprints->firstWhere('status', 'ACTIVE') ?? $sprints->first();
         $useCases = $project->useCases()->orderBy('id')->get();
         $apiContracts = $project->apiContracts()->orderBy('id')->get();
+        if ($user->isTefa() && $membership?->division_id) {
+            $myDivId = (int) $membership->division_id;
+            $useCases = $useCases->filter(fn ($uc) => $uc->division_id === null || (int) $uc->division_id === $myDivId)->values();
+            $apiContracts = $apiContracts->where('provider_division_id', $myDivId)->values();
+        }
         $devRoles = $project->available_dev_roles ?: SentryWorkspaceService::DEFAULT_DEV_ROLES;
 
         return view('sentry.board', [
@@ -639,13 +615,20 @@ class SentryController extends Controller
             if (strtolower($submittedRepo) !== strtolower($officialRepo)) {
                 return back()->with(
                     'sentry_error',
-                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi projek ({$officialRepo}), bukan {$submittedRepo}."
+                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi ({$officialRepo}), bukan {$submittedRepo}."
                 );
             }
             $prNumber = (int) $m[2];
             $prUrl = "https://github.com/{$officialRepo}/pull/{$prNumber}";
         } else {
-            $prNumber = max(1, (int) preg_replace('/\D+/', '', $prInput) ?: 21);
+            $digits = preg_replace('/\D+/', '', $prInput);
+            if ($digits === '' || (int) $digits < 1) {
+                return back()->with(
+                    'sentry_error',
+                    'Format PR tidak valid. Masukkan URL Pull Request GitHub atau angka nomor PR (misal: #21).'
+                );
+            }
+            $prNumber = (int) $digits;
             $prUrl = "https://github.com/{$officialRepo}/pull/{$prNumber}";
         }
 
@@ -661,7 +644,8 @@ class SentryController extends Controller
         $task->division_verified_by_user_id = null;
         $task->division_verified_at = null;
         $task->integrity_check = $integrity;
-        if (($integrity['status'] ?? 'FAILED') !== 'FAILED') {
+        $prPassedToReview = ($integrity['status'] ?? 'FAILED') !== 'FAILED';
+        if ($prPassedToReview) {
             $task->status = 'REVIEW';
         }
         $task->blocker_note = null;
@@ -675,14 +659,19 @@ class SentryController extends Controller
             'user_id' => $user->id,
             'task_id' => $task->id,
             'sprint_id' => $task->sprint_id,
-            'title' => "PR #{$prNumber} diajukan ke Review (Auto-Guardrail {$integrity['status']})",
+            'title' => $prPassedToReview
+                ? "PR #{$prNumber} diajukan ke Review (Auto-Guardrail {$integrity['status']})"
+                : "PR #{$prNumber} gagal Auto-Guardrail (FAILED)",
             'detail' => "{$user->displayName()} menyetor PR #{$prNumber} pada \"{$task->title}\".{$summaryNote} {$integrity['message']}",
             'meta' => $integrity['status'],
         ]);
 
         $flashKey = $integrity['status'] === 'PASSED' ? 'sentry_success' : 'sentry_error';
+        $flashMsg = $prPassedToReview
+            ? "PR #{$prNumber} masuk Review — Auto-Guardrail: {$integrity['message']}"
+            : "PR #{$prNumber} ditahan di Sedang Dikerjakan — Auto-Guardrail: {$integrity['message']}";
 
-        return back()->with($flashKey, "PR #{$prNumber} masuk Review — Auto-Guardrail: {$integrity['message']}");
+        return back()->with($flashKey, $flashMsg);
     }
 
     public function verifyDivisionPr(Request $request, int $taskId)
@@ -929,26 +918,32 @@ class SentryController extends Controller
         $divisions = $project->divisions()->orderBy('id')->get();
         $validDivisionIds = $divisions->pluck('id')->all();
 
-        $defaultDivision = ($user->isTefa() && $membership?->division_id)
-            ? (string) $membership->division_id
-            : 'ALL';
-
-        $requestedGroup = (string) $request->query('group', $defaultDivision);
-        $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
-            ? (int) $requestedGroup
-            : 'ALL';
-
         $statusFilter = strtoupper((string) $request->query('contract_status', 'ALL'));
         if (! in_array($statusFilter, ['ALL', 'DRAFT', 'MOCK_READY', 'LIVE'], true)) {
             $statusFilter = 'ALL';
         }
 
-        $visibleDivisions = $groupFilter === 'ALL'
-            ? $divisions
-            : $divisions->where('id', $groupFilter)->values();
-
         $useCases = $project->useCases()->orderBy('id')->get();
         $allContracts = $project->apiContracts()->with(['useCase', 'providerDivision'])->orderBy('id')->get();
+
+        if ($user->isTefa() && $membership?->division_id) {
+            $myDivId = (int) $membership->division_id;
+            $groupFilter = $myDivId;
+            $divisions = $divisions->where('id', $myDivId)->values();
+            $visibleDivisions = $divisions;
+            $useCases = $useCases->filter(fn ($uc) => $uc->division_id === null || (int) $uc->division_id === $myDivId)->values();
+            $allContracts = $allContracts->where('provider_division_id', $myDivId)->values();
+        } else {
+            $requestedGroup = (string) $request->query('group', 'ALL');
+            $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
+                ? (int) $requestedGroup
+                : 'ALL';
+
+            $visibleDivisions = $groupFilter === 'ALL'
+                ? $divisions
+                : $divisions->where('id', $groupFilter)->values();
+        }
+
         $contracts = $statusFilter === 'ALL'
             ? $allContracts
             : $allContracts->where('status', $statusFilter)->values();
@@ -1268,14 +1263,21 @@ class SentryController extends Controller
         $divisions = $project->divisions()->orderBy('id')->get();
         $validDivisionIds = $divisions->pluck('id')->all();
 
-        $requestedGroup = (string) $request->query('group', 'ALL');
-        $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
-            ? (int) $requestedGroup
-            : 'ALL';
+        if ($user->isTefa() && $membership?->division_id) {
+            $myDivId = (int) $membership->division_id;
+            $groupFilter = $myDivId;
+            $divisions = $divisions->where('id', $myDivId)->values();
+            $visibleDivisions = $divisions;
+        } else {
+            $requestedGroup = (string) $request->query('group', 'ALL');
+            $groupFilter = ($requestedGroup !== 'ALL' && in_array((int) $requestedGroup, $validDivisionIds, true))
+                ? (int) $requestedGroup
+                : 'ALL';
 
-        $visibleDivisions = $groupFilter === 'ALL'
-            ? $divisions
-            : $divisions->where('id', $groupFilter)->values();
+            $visibleDivisions = $groupFilter === 'ALL'
+                ? $divisions
+                : $divisions->where('id', $groupFilter)->values();
+        }
 
         $severityRank = ['FAILED' => 0, 'WARNING' => 1, 'PASSED' => 2];
         $prTasksByGroup = [];
@@ -1360,12 +1362,19 @@ class SentryController extends Controller
             if (strtolower($submittedRepo) !== strtolower($officialRepo)) {
                 return back()->with(
                     'sentry_error',
-                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi projek ({$officialRepo}), bukan {$submittedRepo}."
+                    "PR ditolak: URL Pull Request harus berasal dari repositori resmi ({$officialRepo}), bukan {$submittedRepo}."
                 );
             }
             $prNumber = (int) $m[2];
         } else {
-            $prNumber = max(1, (int) preg_replace('/\D+/', '', $input) ?: 1);
+            $digits = preg_replace('/\D+/', '', $input);
+            if ($digits === '' || (int) $digits < 1) {
+                return back()->with(
+                    'sentry_error',
+                    'Format PR tidak valid. Masukkan URL Pull Request GitHub atau angka nomor PR (misal: #21).'
+                );
+            }
+            $prNumber = (int) $digits;
         }
 
         $protectedFiles = $this->workspace->effectiveProtectedFiles($project, $division);
@@ -1493,15 +1502,23 @@ class SentryController extends Controller
     {
         $user = $this->ctxUser($request);
         $project = $this->ctxProject($request);
+        $membership = $this->ctxMembership($request);
 
         $sprints = $project->sprints()->get();
         $onlineCount = $sprints->where('mode', 'ONLINE')->count();
         $offlineCount = $sprints->where('mode', 'OFFLINE_EVALUATION')->count();
 
-        $historyGroupFilter = $request->query('group', 'ALL');
         $historyTypeFilter = $request->query('event_type', 'ALL');
 
         $divisions = $project->divisions()->orderBy('id')->get();
+        if ($user->isTefa() && $membership?->division_id) {
+            $myDivId = (int) $membership->division_id;
+            $divisions = $divisions->where('id', $myDivId)->values();
+            $historyGroupFilter = (string) $myDivId;
+        } else {
+            $historyGroupFilter = (string) $request->query('group', 'ALL');
+        }
+
         $memberships = SentryProjectMembership::with('user')
             ->where('project_id', $project->id)
             ->where('is_active', true)
@@ -1542,7 +1559,12 @@ class SentryController extends Controller
             ->where('project_id', $project->id)
             ->latest('id');
 
-        if ($historyGroupFilter !== 'ALL') {
+        if ($user->isTefa() && $membership?->division_id) {
+            $myDivId = (int) $membership->division_id;
+            $historyQuery->where(function ($q) use ($myDivId) {
+                $q->where('division_id', $myDivId)->orWhereNull('division_id');
+            });
+        } elseif ($historyGroupFilter !== 'ALL') {
             $historyQuery->where('division_id', (int) $historyGroupFilter);
         }
         if ($historyTypeFilter !== 'ALL') {
@@ -1611,11 +1633,15 @@ class SentryController extends Controller
 
     public function groupsAndAccounts(Request $request)
     {
-        $user = $this->ctxUser($request);
+        $user = $this->requireInternal($request);
         $project = $this->ctxProject($request);
         $membership = $this->ctxMembership($request);
 
-        $divisions = $project->divisions()->orderBy('id')->get();
+        $allDivisions = $project->divisions()->orderBy('id')->get();
+        $divisions = ($user->isTefa() && $membership?->division_id)
+            ? $allDivisions->where('id', (int) $membership->division_id)->values()
+            : $allDivisions;
+
         $memberships = SentryProjectMembership::with('user')
             ->where('project_id', $project->id)
             ->orderBy('id')
@@ -1627,9 +1653,36 @@ class SentryController extends Controller
             $membersByDivision[$div->id] = $memberships->where('division_id', $div->id)->values();
         }
 
-        $unassignedMemberships = $memberships
-            ->filter(fn ($m) => $m->division_id === null && $m->user && $m->user->isTefa())
-            ->values();
+        $studentDirectory = collect();
+        $unassignedMemberships = collect();
+        if ($user->isInternal()) {
+            $membershipsByUser = $memberships->keyBy('user_id');
+            $divisionsById = $allDivisions->keyBy('id');
+
+            $studentDirectory = SentryUser::tefaAccounts()
+                ->where('is_active', true)
+                ->orderBy('email')
+                ->get()
+                ->map(function (SentryUser $student) use ($membershipsByUser, $divisionsById) {
+                    $mem = $membershipsByUser->get($student->id);
+                    $div = ($mem && $mem->division_id) ? $divisionsById->get($mem->division_id) : null;
+
+                    return (object) [
+                        'user' => $student,
+                        'membership' => $mem,
+                        'division' => $div,
+                        'is_placed' => $div !== null,
+                        'role' => $mem?->role,
+                        'can_verify_division' => (bool) ($mem?->can_verify_division ?? false),
+                    ];
+                })
+                ->sortBy(fn ($row) => ($row->is_placed ? '1_' : '0_') . strtolower($row->user->email))
+                ->values();
+
+            $unassignedMemberships = $memberships
+                ->filter(fn ($m) => $m->division_id === null && $m->user && $m->user->isTefa())
+                ->values();
+        }
 
         $internalUsers = SentryUser::where('is_active', true)
             ->internalAccounts()
@@ -1646,6 +1699,7 @@ class SentryController extends Controller
             'membersByDivision' => $membersByDivision,
             'divisionStats' => $divisionStats,
             'unassignedMemberships' => $unassignedMemberships,
+            'studentDirectory' => $studentDirectory,
             'internalUsers' => $internalUsers,
             'devRoles' => $devRoles,
         ]);
@@ -1658,29 +1712,29 @@ class SentryController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'focus' => ['nullable', 'string', 'max:200'],
-            'repo_branch' => ['required', 'string', 'max:80'],
-            'subweb_name' => ['nullable', 'string', 'max:120'],
-            'subweb_domain' => ['nullable', 'string', 'max:120'],
-            'database_name' => ['nullable', 'string', 'max:80'],
-            'api_prefix' => ['nullable', 'string', 'max:80'],
+            'github_repo' => ['required', 'string', 'max:200'],
         ]);
+
+        $normalizedRepo = GuardrailService::normalizeGithubRepo($validated['github_repo']);
+        if (! $normalizedRepo) {
+            return back()->with('sentry_error', 'Link atau nama repositori GitHub tidak valid. Gunakan format https://github.com/owner/repo atau owner/repo.');
+        }
 
         $num = $project->divisions()->count() + 1;
         $code = 'TIM-' . str_pad((string) $num, 2, '0', STR_PAD_LEFT);
-        $slug = Str::slug($validated['repo_branch'] ?: $validated['name']);
         $cleanName = trim($validated['name']);
 
         $division = SentryDivision::create([
             'project_id' => $project->id,
             'code' => $code,
             'name' => $cleanName,
-            'subweb_name' => ! empty($validated['subweb_name']) ? trim($validated['subweb_name']) : $cleanName,
-            'subweb_domain' => ! empty($validated['subweb_domain']) ? trim($validated['subweb_domain']) : null,
-            'database_name' => ! empty($validated['database_name']) ? trim($validated['database_name']) : null,
-            'api_prefix' => ! empty($validated['api_prefix']) ? trim($validated['api_prefix']) : '/api/v1',
-            'focus' => ! empty($validated['focus']) ? trim($validated['focus']) : "Tim pengembang proyek {$project->name}",
-            'repo_branch' => $slug,
+            'github_repo' => $normalizedRepo,
+            'subweb_name' => null,
+            'subweb_domain' => null,
+            'database_name' => null,
+            'api_prefix' => '/api/v1',
+            'focus' => null,
+            'repo_branch' => 'main',
             'extra_protected_files' => [],
             'allowed_files' => [],
         ]);
@@ -1762,12 +1816,13 @@ class SentryController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $membership = SentryProjectMembership::with('user')
-            ->where('project_id', $project->id)
-            ->where('user_id', $userId)
-            ->firstOrFail();
+        $targetUser = SentryUser::findOrFail($userId);
+        $membership = SentryProjectMembership::firstOrNew([
+            'project_id' => $project->id,
+            'user_id' => $targetUser->id,
+        ]);
 
-        if (! $membership->user?->isInternal()) {
+        if (! $targetUser->isInternal()) {
             $membership->division_id = ! empty($validated['group_id'])
                 ? $project->divisions()->where('id', (int) $validated['group_id'])->value('id')
                 : null;
@@ -1775,31 +1830,32 @@ class SentryController extends Controller
                 $membership->role = ! empty($validated['role']) ? strtoupper(trim($validated['role'])) : null;
             }
             $membership->can_verify_division = $request->boolean('can_verify_division', false);
+        } else {
+            $membership->role = 'MENTOR';
+            $membership->can_verify_division = true;
         }
 
-        if ($request->has('is_active')) {
-            $membership->is_active = $request->boolean('is_active');
-        }
+        $membership->is_active = $request->has('is_active') ? $request->boolean('is_active') : true;
         $membership->save();
 
-        return back()->with('sentry_success', "Penempatan & akses untuk {$membership->user?->displayName()} diperbarui.");
+        $groupLabel = $membership->division_id
+            ? ($project->divisions()->where('id', $membership->division_id)->value('name') ?? 'Kelompok')
+            : 'Belum Ditempatkan';
+
+        return back()->with('sentry_success', "Penempatan {$targetUser->displayName()} ({$groupLabel}" . ($membership->role ? " • {$membership->role}" : '') . ') diperbarui.');
     }
 
     public function resetAccountPassword(Request $request, int $userId)
     {
         $this->requireInternal($request);
-        $project = $this->ctxProject($request);
+        $this->ctxProject($request);
 
-        $membership = SentryProjectMembership::with('user')
-            ->where('project_id', $project->id)
-            ->where('user_id', $userId)
-            ->firstOrFail();
+        $targetUser = SentryUser::findOrFail($userId);
 
         $validated = $request->validate([
             'new_password' => ['required', 'string', 'min:4', 'max:80'],
         ]);
 
-        $targetUser = $membership->user;
         $targetUser->password = Hash::make(trim($validated['new_password']));
         $targetUser->password_changed_at = now();
         $targetUser->save();

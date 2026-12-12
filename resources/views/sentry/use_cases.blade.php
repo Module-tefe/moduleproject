@@ -155,31 +155,37 @@
 
     {{-- FILTER KELOMPOK & STATUS ENDPOINT --}}
     <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Kelompok:</span>
-            <a
-                href="{{ route('eskul.use-cases', ['group' => 'ALL', 'contract_status' => $statusFilter]) }}"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $groupFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}"
-            >
-                Semua Kelompok
-            </a>
-            @foreach ($divisions as $div)
-                @php
-                    $isActive = (string) $groupFilter === (string) $div->id;
-                    $isMyDiv = $membership && (int) $membership->division_id === (int) $div->id;
-                @endphp
+        @if ($isInternal)
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-1">Kelompok:</span>
                 <a
-                    href="{{ route('eskul.use-cases', ['group' => $div->id, 'contract_status' => $statusFilter]) }}"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $isActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}"
+                    href="{{ route('eskul.use-cases', ['group' => 'ALL', 'contract_status' => $statusFilter]) }}"
+                    class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $groupFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}"
                 >
-                    <span class="font-mono {{ $isActive ? 'text-indigo-200' : 'text-indigo-600' }}">{{ $div->code }}</span>
-                    <span>{{ $div->name }}</span>
-                    @if ($isMyDiv)
-                        <span class="px-1.5 py-0.5 rounded {{ $isActive ? 'bg-emerald-500/20 text-emerald-200' : 'bg-emerald-100 text-emerald-700' }} text-[10px]">Kelompokmu</span>
-                    @endif
+                    Semua Kelompok
                 </a>
-            @endforeach
-        </div>
+                @foreach ($divisions as $div)
+                    @php
+                        $isActive = (string) $groupFilter === (string) $div->id;
+                    @endphp
+                    <a
+                        href="{{ route('eskul.use-cases', ['group' => $div->id, 'contract_status' => $statusFilter]) }}"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition {{ $isActive ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}"
+                    >
+                        <span class="font-mono {{ $isActive ? 'text-indigo-200' : 'text-indigo-600' }}">{{ $div->code }}</span>
+                        <span>{{ $div->name }}</span>
+                    </a>
+                @endforeach
+            </div>
+        @elseif($membership?->division)
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ruang Kerja:</span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold">
+                    <span class="font-mono font-bold">{{ $membership->division->code }}</span>
+                    <span>{{ $membership->division->name }}</span>
+                </span>
+            </div>
+        @endif
 
         <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mr-1">Status Endpoint:</span>
@@ -230,6 +236,11 @@
                         @endif
 
                         <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                            @if($div->github_repo)
+                                <a href="https://github.com/{{ $div->github_repo }}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-indigo-700 hover:underline">
+                                    repo: {{ $div->github_repo }} ↗
+                                </a>
+                            @endif
                             @if($div->subweb_domain)
                                 <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">🌐 {{ $div->subweb_domain }}</span>
                             @endif
@@ -573,17 +584,19 @@
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Divisi Konsumen</label>
-                <div class="flex flex-wrap gap-3 pt-1">
-                    @foreach ($divisions as $cg)
-                        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
-                            <input type="checkbox" name="consumer_group_ids[]" value="{{ $cg->id }}" class="rounded border-slate-300">
-                            <span class="font-mono font-semibold">{{ $cg->code }}</span>
-                        </label>
-                    @endforeach
+            @if ($isInternal)
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Divisi Konsumen (Opsional)</label>
+                    <div class="flex flex-wrap gap-3 pt-1">
+                        @foreach ($divisions as $cg)
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                                <input type="checkbox" name="consumer_group_ids[]" value="{{ $cg->id }}" class="rounded border-slate-300">
+                                <span class="font-mono font-semibold">{{ $cg->code }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
+            @endif
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -661,17 +674,19 @@
                 </div>
             </div>
 
-            <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Divisi Konsumen</label>
-                <div class="flex flex-wrap gap-3 pt-1">
-                    @foreach ($divisions as $cg)
-                        <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
-                            <input type="checkbox" name="consumer_group_ids[]" value="{{ $cg->id }}" class="rounded border-slate-300 edit-consumer-checkbox">
-                            <span class="font-mono font-semibold">{{ $cg->code }}</span>
-                        </label>
-                    @endforeach
+            @if ($isInternal)
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Divisi Konsumen (Opsional)</label>
+                    <div class="flex flex-wrap gap-3 pt-1">
+                        @foreach ($divisions as $cg)
+                            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700">
+                                <input type="checkbox" name="consumer_group_ids[]" value="{{ $cg->id }}" class="rounded border-slate-300 edit-consumer-checkbox">
+                                <span class="font-mono font-semibold">{{ $cg->code }}</span>
+                            </label>
+                        @endforeach
+                    </div>
                 </div>
-            </div>
+            @endif
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

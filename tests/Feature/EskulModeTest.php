@@ -115,7 +115,7 @@ class EskulModeTest extends TestCase
         ])->assertSessionHas('sentry_success');
         $this->post('/eskul/logout')->assertRedirect(route('eskul.login'));
 
-        // Akun baru login dengan password plaintext -> auto-upgrade ke hash Bcrypt & wajib ke /eskul/onboarding
+        // Akun baru (bahkan tanpa membership row sekalipun) login dengan password plaintext -> auto-upgrade ke hash Bcrypt & wajib ke Waiting Screen (/eskul/onboarding)
         $this->loginAs('baru.siswa@majastic.tefa', 'awal123')
             ->assertRedirect(route('eskul.onboarding'));
 
@@ -124,49 +124,96 @@ class EskulModeTest extends TestCase
         $this->assertTrue(Hash::check('awal123', $manualUser->password));
         $this->assertSame('baru.siswa', $manualUser->displayName());
 
-        // Coba akses /eskul sebelum pilih role -> harus dipaksa ke onboarding
-        $this->get('/eskul')->assertRedirect(route('eskul.onboarding'));
+        // Coba akses halaman kerja sebelum ditempatkan Mentor -> dipaksa tetap di layar tunggu (tidak bisa lihat filter semua kelompok!)
+        foreach (['/eskul', '/eskul/use-cases', '/eskul/sprint', '/eskul/guardrail', '/eskul/kelompok'] as $blockedRoute) {
+            $this->get($blockedRoute)->assertRedirect(route('eskul.onboarding'));
+        }
 
-        $onboardingPage = $this->get('/eskul/onboarding');
-        $onboardingPage->assertStatus(200);
-        $onboardingPage->assertSee('baru.siswa');
-        $onboardingPage->assertSee('MOBILE_DEV');
+        $waitingPage = $this->get('/eskul/onboarding');
+        $waitingPage->assertStatus(200);
+        $waitingPage->assertSee('baru.siswa');
+        $waitingPage->assertSee('Akun Belum Masuk Kelompok');
 
-        // Role MENTOR harus ditolak
-        $this->post('/eskul/onboarding', [
-            'role' => 'MENTOR',
-        ])->assertSessionHasErrors('role');
-
-        // Pilih role dev custom MOBILE_DEV + ganti password
+        // Siswa tidak dapat memilih role sendiri lewat POST /eskul/onboarding
         $this->post('/eskul/onboarding', [
             'role' => 'MOBILE_DEV',
-            'new_password' => 'rahasia99',
-            'new_password_confirmation' => 'rahasia99',
-        ])->assertRedirect(route('eskul.index'));
-
-        $manualUser->refresh();
-        $this->assertTrue(Hash::check('rahasia99', $manualUser->password));
-
-        // Setelah onboarding tapi belum ditempatkan Mentor ke divisi -> tampil banner tunggu penempatan & tidak bisa ubah task divisi
-        $this->get('/eskul')
-            ->assertStatus(200)
-            ->assertSee('Menunggu Penempatan Divisi');
+        ])->assertRedirect(route('eskul.onboarding'))
+            ->assertSessionHas('sentry_error');
 
         $sub1Task = SentryTask::where('project_id', $project->id)->firstOrFail();
-        $this->post("/eskul/tasks/{$sub1Task->id}/status", [
-            'status' => 'IN_PROGRESS',
-        ])->assertSessionHas('sentry_error');
 
-        // Mentor menempatkan siswa ke divisi tugas tersebut -> siswa bisa langsung mengubah status tugas divisinya
+        // Mentor melihat seluruh akun siswa di /eskul/kelompok lalu menempatkan siswa ke kelompok + mengatur role-nya
         $this->post('/eskul/logout');
         $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->get('/eskul/kelompok')
+            ->assertStatus(200)
+            ->assertSee('baru.siswa@majastic.tefa');
+
         $this->post("/eskul/accounts/{$manualUser->id}/assign", [
             'group_id' => $sub1Task->division_id,
             'role' => 'MOBILE_DEV',
         ])->assertSessionHas('sentry_success');
         $this->post('/eskul/logout');
 
-        $this->loginAs('baru.siswa@majastic.tefa', 'rahasia99')->assertRedirect(route('eskul.index'));
+        // Setelah ditempatkan ke kelompok, siswa masuk Papan Tugas dan STRICT terisolasi hanya ke kelompoknya sendiri
+        $this->loginAs('baru.siswa@majastic.tefa', 'awal123')->assertRedirect(route('eskul.index'));
+
+        $otherDiv = SentryDivision::where('project_id', $project->id)
+            ->where('id', '!=', $sub1Task->division_id)
+            ->firstOrFail();
+
+        $boardRes = $this->get('/eskul?group=ALL');
+        $boardRes->assertStatus(200);
+        $boardRes->assertDontSee('Semua Kelompok');
+        $boardRes->assertDontSee($otherDiv->name);
+
+        $useCaseRes = $this->get("/eskul/use-cases?group={$otherDiv->id}");
+        $useCaseRes->assertStatus(200);
+        $useCaseRes->assertDontSee('group=ALL', false);
+        $useCaseRes->assertDontSee($otherDiv->name);
+
+        $sprintRes = $this->get("/eskul/sprint?group={$otherDiv->id}");
+        $sprintRes->assertStatus(200);
+        $sprintRes->assertDontSee('Semua Kelompok');
+        $sprintRes->assertDontSee($otherDiv->name);
+
+        $guardrailRes = $this->get("/eskul/guardrail?group={$otherDiv->id}");
+        $guardrailRes->assertStatus(200);
+        $guardrailRes->assertDontSee('Semua Kelompok');
+        $guardrailRes->assertDontSee($otherDiv->name);
+
+        // Halaman Tim & Projek tidak boleh diakses siswa (.tefa -> 403) dan menunya tersembunyi di navbar
+        $boardRes->assertDontSee(route('eskul.kelompok'), false);
+        $this->get('/eskul/kelompok')->assertStatus(403);
+
+        // Akun .tefa yang baru dibuat di DB (belum punya membership projek sama sekali) tetap bisa login dan masuk layar tunggu Mentor
+        $unlinkedStudent = SentryUser::create([
+            'email' => 'tanpa-tim@majastic.tefa',
+            'password' => 'majastic123',
+            'is_active' => true,
+        ]);
+        $this->post('/eskul/logout');
+        $this->loginAs('tanpa-tim@majastic.tefa', 'majastic123')
+            ->assertRedirect(route('eskul.onboarding'));
+        $this->get('/eskul')->assertRedirect(route('eskul.onboarding'));
+        $this->get('/eskul/onboarding')
+            ->assertStatus(200)
+            ->assertSee('Akun Belum Masuk Kelompok');
+        $this->post('/eskul/logout');
+
+        // Mentor langsung lihat & tempatkan akun tersebut dari /eskul/kelompok
+        $this->loginAs('damos@majastic.internal', 'Adrigodri123');
+        $this->get('/eskul/kelompok')
+            ->assertStatus(200)
+            ->assertSee('tanpa-tim@majastic.tefa');
+        $this->post("/eskul/accounts/{$unlinkedStudent->id}/assign", [
+            'group_id' => $otherDiv->id,
+            'role' => 'FULLSTACK',
+        ])->assertSessionHas('sentry_success');
+        $this->post('/eskul/logout');
+
+        $this->loginAs('baru.siswa@majastic.tefa', 'awal123')->assertRedirect(route('eskul.index'));
+
         $this->post("/eskul/tasks/{$sub1Task->id}/status", [
             'status' => 'IN_PROGRESS',
         ])->assertSessionHas('sentry_success');
@@ -449,6 +496,11 @@ class EskulModeTest extends TestCase
         $this->post('/eskul/guardrail/test-connection')
             ->assertSessionHas('guardrail_connection_result');
 
+        // Input non-numerik pada cek PR harus ditolak bersih (tidak diam-diam dianggap PR #1)
+        $this->post('/eskul/guardrail/check', [
+            'pr_input' => 'abc',
+        ])->assertSessionHas('sentry_error');
+
         $this->put('/eskul/project', [
             'name' => $project->name,
             'status' => 'ACTIVE',
@@ -561,21 +613,23 @@ class EskulModeTest extends TestCase
 
         app(\App\Services\SentryWorkspaceService::class)->createDefaultSprints($project);
 
-        // Mentor membuat dua kelompok tanpa perlu mengisi Sub-Web / focus
+        // Mentor membuat dua kelompok langsung menggunakan nama kelompok + link repositori GitHub
         $this->loginAs('damos@majastic.internal', 'Adrigodri123')->assertRedirect(route('eskul.index'));
 
         $this->post('/eskul/groups', [
             'name' => 'Kelompok 1 — Alpha',
-            'repo_branch' => 'kelompok-1',
+            'github_repo' => 'https://github.com/Module-tefe/labcare-tim1.git',
         ])->assertSessionHas('sentry_success');
 
         $this->post('/eskul/groups', [
             'name' => 'Kelompok 2 — Beta',
-            'repo_branch' => 'kelompok-2',
+            'github_repo' => 'Module-tefe/labcare-tim2',
         ])->assertSessionHas('sentry_success');
 
         $group1 = SentryDivision::where('project_id', $project->id)->where('name', 'Kelompok 1 — Alpha')->firstOrFail();
         $group2 = SentryDivision::where('project_id', $project->id)->where('name', 'Kelompok 2 — Beta')->firstOrFail();
+        $this->assertSame('Module-tefe/labcare-tim1', $group1->github_repo);
+        $this->assertSame('Module-tefe/labcare-tim2', $group2->github_repo);
 
         // Pastikan kelompok baru tidak otomatis diisi dummy UseCase/Task
         $this->assertSame(0, SentryUseCase::where('project_id', $project->id)->count());

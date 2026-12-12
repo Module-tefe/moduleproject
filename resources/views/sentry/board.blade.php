@@ -42,13 +42,18 @@
                 @if($onlyMine) <span>✓</span> @endif
             </button>
 
-            @if($divisions->isNotEmpty())
+            @if($isInternal && $divisions->isNotEmpty())
                 <select name="group" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-1.5 max-w-[175px] truncate">
                     <option value="ALL" {{ $groupFilter === 'ALL' ? 'selected' : '' }}>Semua Kelompok</option>
                     @foreach($divisions as $div)
                         <option value="{{ $div->id }}" {{ (string) $groupFilter === (string) $div->id ? 'selected' : '' }}>{{ $div->code }} • {{ $div->name }}</option>
                     @endforeach
                 </select>
+            @elseif($membership?->division)
+                <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold">
+                    <span class="font-mono font-bold">{{ $membership->division->code }}</span>
+                    <span class="max-w-[140px] truncate">{{ $membership->division->name }}</span>
+                </span>
             @endif
 
             <select name="role_hint" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5 max-w-[165px] truncate">
@@ -85,7 +90,7 @@
                 @endforeach
             </select>
 
-            @if($onlyMine || $groupFilter !== 'ALL' || $roleFilter !== 'ALL' || $typeFilter !== 'ALL' || $useCaseFilter !== 'ALL' || $userFilter !== 'ALL')
+            @if($onlyMine || ($isInternal && $groupFilter !== 'ALL') || $roleFilter !== 'ALL' || $typeFilter !== 'ALL' || $useCaseFilter !== 'ALL' || $userFilter !== 'ALL')
                 <a href="{{ route('eskul.index') }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition-colors">
                     <span>&times;</span>
                     <span>Reset Filter</span>
@@ -252,10 +257,10 @@
                                 </div>
                             @endif
 
-                            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 mt-1">
+                            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 mt-1">
                                 <div class="flex items-center gap-1.5 min-w-0">
                                     <span class="text-xs">{{ $assignee?->avatar ?? '👤' }}</span>
-                                    <span class="text-[11px] font-medium text-slate-700 truncate">{{ $assignee?->displayName() ?? 'Belum ditugaskan' }}</span>
+                                    <span class="text-[11px] font-medium text-slate-700 truncate">{{ $assignee?->displayName() ?? 'Tanpa PIC' }}</span>
                                 </div>
 
                                 <div class="flex items-center gap-1 shrink-0">
@@ -349,7 +354,7 @@
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Link PR GitHub atau Nomor PR *</label>
             <input type="text" id="submitPrUrlInput" name="github_pr_url" placeholder="Contoh: #21 atau https://github.com/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" required>
-            <p class="text-[11px] text-slate-400 mt-1">Wajib dari repo resmi projek (<code class="font-mono text-slate-600">{{ $project->github_repo }}</code>). Auto-Guardrail memeriksa file fondasi &amp; sensitif.</p>
+            <p class="text-[11px] text-slate-400 mt-1">Gunakan PR dari repositori GitHub resmi kelompok terkait. Auto-Guardrail memeriksa file fondasi &amp; sensitif.</p>
         </div>
         <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Ringkasan Perubahan &amp; Uji</label>

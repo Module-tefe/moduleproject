@@ -43,6 +43,6 @@ class SentryProjectMembership extends Model
 
     public function needsOnboarding(): bool
     {
-        return empty($this->role);
+        return $this->division_id === null;
     }
 }

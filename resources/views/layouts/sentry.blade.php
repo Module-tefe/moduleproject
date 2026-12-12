@@ -46,36 +46,36 @@
                 <div class="flex items-center justify-between h-16 gap-3">
 
                     <!-- LEFT: BRAND + MULTI-PROJECT SWITCHER -->
-                    <div class="relative flex items-center gap-2.5 shrink-0">
+                    <div class="relative flex items-center gap-2.5 min-w-0 flex-1 xl:flex-initial">
                         <button
                             type="button"
                             onclick="toggleMenu('workspaceMenu')"
-                            class="flex items-center gap-2.5 text-left rounded-xl p-1 -ml-1 hover:bg-slate-100 transition-colors cursor-pointer"
+                            class="flex items-center gap-2 text-left rounded-xl p-1 -ml-1 hover:bg-slate-100 transition-colors cursor-pointer min-w-0 max-w-full"
                         >
-                            <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+                            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-xs sm:text-sm shadow-sm shrink-0">
                                 M
                             </div>
                             <div class="min-w-0">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="font-bold text-slate-900 text-sm tracking-tight">Majastic Sentry</span>
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="font-bold text-slate-900 text-xs sm:text-sm tracking-tight truncate">Majastic Sentry</span>
                                     @if($activeProj)
                                         <span class="hidden sm:inline-block text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded truncate max-w-[160px]">
                                             {{ $activeProj->name }}
                                         </span>
                                     @endif
-                                    <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
                                     </svg>
                                 </div>
-                                <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
+                                <div class="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5 min-w-0">
                                     <span class="w-1.5 h-1.5 rounded-full {{ ($activeProj?->status ?? 'ACTIVE') === 'ACTIVE' ? 'bg-emerald-500' : 'bg-amber-500' }} shrink-0"></span>
-                                    <span>{{ $isInternal ? 'Authority: ' . $authUser->tierLabel() . ' (Full Access)' : 'Dev (.tefa)' . ($activeMem?->role ? ' • ' . $activeMem->role : '') }}</span>
+                                    <span class="truncate">{{ $isInternal ? $authUser->tierLabel() . ' (Full)' : 'Dev (.tefa)' . ($activeMem?->role ? ' • ' . $activeMem->role : '') }}</span>
                                 </div>
                             </div>
                         </button>
 
                         <!-- DROPDOWN MULTI-PROJECT & WORKSPACE SWITCHER -->
-                        <div id="workspaceMenu" class="hidden absolute left-0 top-14 w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50 text-xs">
+                        <div id="workspaceMenu" class="hidden absolute left-0 top-14 w-[calc(100vw-2rem)] sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 z-50 text-xs">
                             <div class="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                 {{ $isInternal ? 'Daftar Projek (Akses Penuh .internal)' : 'Projek Kamu' }}
                             </div>
@@ -134,9 +134,11 @@
                             <a href="{{ route('eskul.guardrail') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.guardrail*') ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
                                 Guardrail PR
                             </a>
-                            <a href="{{ route('eskul.kelompok') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.kelompok*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
-                                Tim &amp; Projek
-                            </a>
+                            @if($isInternal)
+                                <a href="{{ route('eskul.kelompok') }}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all {{ request()->routeIs('eskul.kelompok*') ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-900' }}">
+                                    Tim &amp; Projek
+                                </a>
+                            @endif
                         </nav>
                     @endif
 
@@ -151,7 +153,7 @@
                                 <span class="text-sm shrink-0">{{ $authUser->avatar ?? '👤' }}</span>
                                 <span class="truncate max-w-[125px] font-semibold">{{ $authUser->displayName() }}</span>
                                 <span class="hidden sm:inline shrink-0 text-[10px] font-mono px-1.5 py-0.2 rounded border {{ $isInternal ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200' }}">
-                                    {{ $isInternal ? 'MENTOR' : ($activeMem?->role ?: 'ONBOARDING') }}
+                                    {{ $isInternal ? 'MENTOR' : ($activeMem?->role ?: 'MENUNGGU TIM') }}
                                 </span>
                                 <svg class="w-3 h-3 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -206,7 +208,9 @@
                             <a href="{{ route('eskul.obsidian') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.obsidian*') ? 'bg-purple-600 text-white' : 'bg-slate-100 text-slate-700' }}">Vault Obsidian</a>
                             <a href="{{ route('eskul.sprint') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.sprint*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Sprint &amp; Histori</a>
                             <a href="{{ route('eskul.guardrail') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.guardrail*') ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700' }}">Guardrail PR</a>
-                            <a href="{{ route('eskul.kelompok') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.kelompok*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Tim &amp; Projek</a>
+                            @if($isInternal)
+                                <a href="{{ route('eskul.kelompok') }}" class="px-3 py-1.5 rounded-lg text-xs font-semibold {{ request()->routeIs('eskul.kelompok*') ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700' }}">Tim &amp; Projek</a>
+                            @endif
                         </div>
                     </div>
                 @endif

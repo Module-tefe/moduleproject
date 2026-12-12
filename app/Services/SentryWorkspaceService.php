@@ -108,10 +108,6 @@ class SentryWorkspaceService
         }
 
         $context = $this->resolveContext($user);
-        if ($user->isTefa() && ! $context['project']) {
-            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
-            return null;
-        }
 
         session()->put(self::AUTH_SESSION_KEY, $user->id);
         $this->storeSessionSnapshot($user, $context['project']?->name);
@@ -215,18 +211,11 @@ class SentryWorkspaceService
         }
 
         $context = $this->resolveContext($user);
-        if ($user->isTefa() && ! $context['project']) {
-            return [
-                'ok' => false,
-                'error' => 'Akun .tefa kamu belum ditautkan ke proyek mana pun. Konfirmasi langsung ke Mentor (.internal).',
-            ];
-        }
 
         $this->setCurrentUser($user, $remember, $context['project']?->name);
 
         $needsOnboarding = $user->isTefa()
-            && $context['membership']
-            && $context['membership']->needsOnboarding();
+            && (! $context['project'] || ! $context['membership'] || $context['membership']->needsOnboarding());
 
         return [
             'ok' => true,
@@ -360,6 +349,11 @@ class SentryWorkspaceService
 
     public function divisionRepo(SentryProject $project, ?SentryDivision $division = null): string
     {
+        if ($division && ! empty($division->github_repo)) {
+            return GuardrailService::normalizeGithubRepo($division->github_repo)
+                ?? trim((string) $division->github_repo);
+        }
+
         return GuardrailService::normalizeGithubRepo($project->github_repo)
             ?? (trim((string) $project->github_repo) ?: 'TefaMajastic/starter-core');
     }

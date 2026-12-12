@@ -180,12 +180,14 @@
             </div>
 
             <form method="GET" action="{{ route('eskul.sprint') }}" class="flex flex-wrap items-center gap-2">
-                <select name="group" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
-                    <option value="ALL" {{ $historyGroupFilter === 'ALL' ? 'selected' : '' }}>Semua Divisi / Sub-Web</option>
-                    @foreach($divisions as $div)
-                        <option value="{{ $div->id }}" {{ (string) $historyGroupFilter === (string) $div->id ? 'selected' : '' }}>{{ $div->code }} • {{ $div->name }}</option>
-                    @endforeach
-                </select>
+                @if($isInternal)
+                    <select name="group" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
+                        <option value="ALL" {{ $historyGroupFilter === 'ALL' ? 'selected' : '' }}>Semua Kelompok</option>
+                        @foreach($divisions as $div)
+                            <option value="{{ $div->id }}" {{ (string) $historyGroupFilter === (string) $div->id ? 'selected' : '' }}>{{ $div->code }} • {{ $div->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
                 <select name="event_type" onchange="this.form.submit()" class="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-medium rounded-xl px-3 py-1.5">
                     <option value="ALL" {{ $historyTypeFilter === 'ALL' ? 'selected' : '' }}>Semua Aktivitas</option>
                     <option value="TASK_CREATED" {{ $historyTypeFilter === 'TASK_CREATED' ? 'selected' : '' }}>Tugas Dibuat</option>

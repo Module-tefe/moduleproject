@@ -44,7 +44,7 @@
                         </span>
                     </div>
                     <p class="text-xs text-slate-500">
-                        Menguji koneksi live ke repositori resmi projek (1 projek = 1 repo) serta mengecek izin token <code class="font-mono text-slate-700">GITHUB_PAT</code>.
+                        Menguji koneksi live ke repositori GitHub default projek maupun token <code class="font-mono text-slate-700">GITHUB_PAT</code>.
                     </p>
                 </div>
 
@@ -85,19 +85,21 @@
         </div>
     @endif
 
-    <!-- FILTER DIVISI -->
-    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-2">Filter Divisi:</span>
-        <a href="{{ route('eskul.guardrail', ['group' => 'ALL']) }}" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition {{ $groupFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}">
-            Semua Divisi
-        </a>
-        @foreach ($divisions as $div)
-            <a href="{{ route('eskul.guardrail', ['group' => $div->id]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition {{ (string) $groupFilter === (string) $div->id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}">
-                <span class="font-mono">{{ $div->code }}</span>
-                <span>{{ $div->name }}</span>
+    @if ($isInternal)
+        <!-- FILTER KELOMPOK -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 mr-2">Filter Kelompok:</span>
+            <a href="{{ route('eskul.guardrail', ['group' => 'ALL']) }}" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition {{ $groupFilter === 'ALL' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                Semua Kelompok
             </a>
-        @endforeach
-    </div>
+            @foreach ($divisions as $div)
+                <a href="{{ route('eskul.guardrail', ['group' => $div->id]) }}" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition {{ (string) $groupFilter === (string) $div->id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100' }}">
+                    <span class="font-mono">{{ $div->code }}</span>
+                    <span>{{ $div->name }}</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     <!-- MONITORING PR PER DIVISI -->
     <section class="space-y-4">
@@ -248,12 +250,12 @@
         </div>
     </div>
 
-    <!-- LAPISAN 2 PER DIVISI -->
+    <!-- LAPISAN 2 PER KELOMPOK -->
     <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs space-y-5">
         <div>
-            <h2 class="text-base font-bold text-slate-900">Lapisan 2: Pengecualian &amp; Kunci File per Divisi</h2>
+            <h2 class="text-base font-bold text-slate-900">Lapisan 2: Pengecualian &amp; Kunci File per Kelompok</h2>
             <p class="text-xs text-slate-500 mt-0.5">
-                Seluruh divisi dalam projek ini memakai 1 repo resmi (<code class="font-mono text-slate-700">{{ $project->github_repo }}</code>) dengan branch masing-masing.
+                Setiap kelompok menggunakan repositori GitHub masing-masing (atau fallback ke repo default projek jika belum diisi) dengan aturan guardrail khusus di bawah.
             </p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -265,7 +267,7 @@
                             <span class="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-xs font-bold">{{ $div->code }}</span>
                             <h3 class="text-sm font-bold text-slate-900">{{ $div->name }}</h3>
                         </div>
-                        <div class="text-[11px] text-slate-500 mt-1 font-mono">Repo: <strong>{{ $rules['repo'] }}</strong> &bull; Branch: <strong>{{ $div->repo_branch ?: 'main' }}</strong></div>
+                        <div class="text-[11px] text-slate-500 mt-1 font-mono">Repo: <strong>{{ $rules['repo'] }}</strong></div>
                     </div>
 
                     @if ($isInternal)

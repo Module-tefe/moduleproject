@@ -58,7 +58,7 @@
                             <span class="mt-0.5 w-2 h-2 rounded-full bg-sky-400 shrink-0"></span>
                             <div class="text-[11px]">
                                 <div class="font-semibold text-white">Developer Anggota (.tefa)</div>
-                                <div class="text-slate-400 mt-0.5">Terisolasi per projek aktif &amp; onboarding role otomatis saat login pertama.</div>
+                                <div class="text-slate-400 mt-0.5">Terisolasi ke ruang kerja kelompok setelah ditempatkan oleh Mentor.</div>
                             </div>
                         </div>
                     </div>
